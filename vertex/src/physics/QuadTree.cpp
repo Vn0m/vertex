@@ -20,16 +20,14 @@ void QuadTree::reset(const glm::vec2& origin, const glm::vec2& extent,
     allocateNode(origin, origin + extent, 0);
 }
 
-void QuadTree::insert(std::uint32_t id, const glm::vec2& position,
-                      const glm::vec2& size) {
-    insertInto(0, {id, position, position + size});
+void QuadTree::insert(std::uint32_t id, const Aabb& box) {
+    insertInto(0, {id, box.position, box.position + box.size});
 }
 
-void QuadTree::query(const glm::vec2& position, const glm::vec2& size,
-                     std::vector<std::uint32_t>& out) const {
+void QuadTree::query(const Aabb& box, std::vector<std::uint32_t>& out) const {
     out.clear();
     if (mNodeCount > 0) {
-        collect(0, position, position + size, out);
+        collect(0, box.position, box.position + box.size, out);
     }
 
     // An item straddling several of the reached leaves was collected once per leaf.

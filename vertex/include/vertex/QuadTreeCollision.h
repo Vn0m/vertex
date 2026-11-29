@@ -19,8 +19,8 @@ public:
 private:
     static constexpr float kMinNodeSizeFactor = 1.0f;
 
-    // Kept between frames so tree nodes and the neighbor buffer reuse their memory.
     QuadTree mTree;
+    std::vector<Aabb> mBoxes;
     std::vector<std::uint32_t> mNeighbors;
 };
 

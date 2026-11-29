@@ -20,6 +20,7 @@ private:
     static constexpr float kCellSizeFactor = 2.0f;
 
     SpatialGrid mGrid;
+    std::vector<Aabb> mBoxes;
     std::vector<std::uint32_t> mNeighbors;
 };
 

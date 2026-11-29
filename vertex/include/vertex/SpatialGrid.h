@@ -5,16 +5,17 @@
 
 #include <glm/vec2.hpp>
 
+#include "vertex/types.h"
+
 namespace vertex {
 
 class SpatialGrid {
 public:
     void reset(const glm::vec2& origin, const glm::vec2& extent, float cellSize);
 
-    void insert(std::uint32_t id, const glm::vec2& position, const glm::vec2& size);
+    void insert(std::uint32_t id, const Aabb& box);
 
-    void query(const glm::vec2& position, const glm::vec2& size,
-               std::vector<std::uint32_t>& out) const;
+    void query(const Aabb& box, std::vector<std::uint32_t>& out) const;
 
     int columns() const {
         return mColumns;
@@ -31,7 +32,7 @@ private:
         int maxRow;
     };
 
-    CellRange cellRange(const glm::vec2& position, const glm::vec2& size) const;
+    CellRange cellRange(const Aabb& box) const;
 
     glm::vec2 mOrigin{0.0f, 0.0f};
     float mCellSize{1.0f};

@@ -11,27 +11,29 @@ void GridCollision::resolve(std::vector<std::unique_ptr<BodyPhysics>>& bodies) {
         return;
     }
 
-    glm::vec2 minCorner = bodies[0]->getPosition();
+    mBoxes.clear();
+    for (const auto& body : bodies) {
+        mBoxes.push_back({body->getPosition(), body->getSize()});
+    }
+
+    glm::vec2 minCorner = mBoxes[0].position;
     glm::vec2 maxCorner = minCorner;
     float largestSide = 0.0f;
-    for (const auto& body : bodies) {
-        const glm::vec2 position = body->getPosition();
-        const glm::vec2 size = body->getSize();
-        minCorner = glm::min(minCorner, position);
-        maxCorner = glm::max(maxCorner, position + size);
-        largestSide = std::max({largestSide, size.x, size.y});
+    for (const Aabb& box : mBoxes) {
+        minCorner = glm::min(minCorner, box.position);
+        maxCorner = glm::max(maxCorner, box.position + box.size);
+        largestSide = std::max({largestSide, box.size.x, box.size.y});
     }
 
     mGrid.reset(minCorner, maxCorner - minCorner,
                 std::max(largestSide * kCellSizeFactor, 1.0f));
 
-    for (std::size_t i = 0; i < bodies.size(); ++i) {
-        mGrid.insert(static_cast<std::uint32_t>(i), bodies[i]->getPosition(),
-                     bodies[i]->getSize());
+    for (std::size_t i = 0; i < mBoxes.size(); ++i) {
+        mGrid.insert(static_cast<std::uint32_t>(i), mBoxes[i]);
     }
 
-    for (std::size_t i = 0; i < bodies.size(); ++i) {
-        mGrid.query(bodies[i]->getPosition(), bodies[i]->getSize(), mNeighbors);
+    for (std::size_t i = 0; i < mBoxes.size(); ++i) {
+        mGrid.query(mBoxes[i], mNeighbors);
         for (const std::uint32_t j : mNeighbors) {
             if (j > i) {
                 bodies[i]->resolveCollision(*bodies[j]);
