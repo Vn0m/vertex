@@ -1,11 +1,22 @@
 #pragma once
 
 #include <glm/vec2.hpp>
+
+#include "vertex/Components.h"
 #include "vertex/types.h"
 
 namespace vertex {
 
 class Tilemap;
+
+bool intersects(const Aabb& a, const Aabb& b);
+glm::vec2 pushDirection(const Aabb& from, const Aabb& other);
+void startKnockback(Knockback& knockback, glm::vec2& velocity,
+                    const glm::vec2& direction);
+void tickKnockback(Knockback& knockback, glm::vec2& velocity, float deltaTime);
+void moveAndBounce(Aabb& box, glm::vec2& velocity, float deltaTime,
+                   const Dimensions& bounds);
+void moveAndSlide(Aabb& box, glm::vec2& velocity, float deltaTime, const Tilemap& map);
 
 class BodyPhysics {
 public:
@@ -15,34 +26,24 @@ public:
     BodyPhysics(const BodyPhysics&) = delete;
     BodyPhysics& operator=(const BodyPhysics&) = delete;
 
-    // tilemap
     void update(float deltaTime, const Tilemap& map);
-
-    // update to include window dimensions
     void update(float deltaTime, const Dimensions& windowSize);
     void setVelocity(const glm::vec2& velocity);
 
     bool checkCollision(const BodyPhysics& other) const;
-    // bounce-back "animation"
     bool resolveCollision(BodyPhysics& other);
 
     glm::vec2 getPosition() const;
     glm::vec2 getSize() const;
 
     bool isKnockedBack() const {
-        return mIsKnockback;
+        return mKnockback.active;
     }
 
 private:
-    void tickKnockback(float deltaTime);
-
-    glm::vec2 mPosition;
-    glm::vec2 mSize;
+    Aabb mBox;
     glm::vec2 mVelocity{0.0f, 0.0f};
-
-    glm::vec2 mOriginalVelocity{0.0f, 0.0f};
-    float mKnockbackTimer{0.0f};
-    bool mIsKnockback{false};
+    Knockback mKnockback;
 };
 
 }

@@ -1,0 +1,140 @@
+#include <vertex/Components.h>
+#include <vertex/Physics.h>
+#include <vertex/PhysicsSystem.h>
+#include <vertex/Registry.h>
+
+#include "Check.h"
+#include <cstdio>
+#include <memory>
+#include <random>
+#include <vector>
+
+namespace vertex {
+namespace {
+
+Entity makeBody(Registry& registry, const glm::vec2& position,
+                const glm::vec2& size = {10.0f, 10.0f}) {
+    const Entity entity = registry.create();
+    registry.add(entity, Transform{position});
+    registry.add(entity, Collider{{0.0f, 0.0f}, size});
+    registry.add(entity, Velocity{});
+    registry.add(entity, Knockback{});
+    return entity;
+}
+
+void matchesBodyPhysics() {
+    const Dimensions world{400, 300};
+    const glm::vec2 size{20.0f, 20.0f};
+    std::mt19937 rng{1};
+    std::uniform_real_distribution<float> random{0.0f, 1.0f};
+
+    std::vector<std::unique_ptr<BodyPhysics>> bodies;
+    std::vector<Entity> entities;
+    Registry registry;
+    for (int i = 0; i < 300; ++i) {
+        const glm::vec2 position{random(rng) * (world.width - size.x),
+                                 random(rng) * (world.height - size.y)};
+        const glm::vec2 velocity{random(rng) * 320.0f - 160.0f,
+                                 random(rng) * 320.0f - 160.0f};
+        bodies.push_back(std::make_unique<BodyPhysics>(position, size));
+        bodies.back()->setVelocity(velocity);
+        entities.push_back(makeBody(registry, position, size));
+        setVelocity(registry, entities.back(), velocity);
+    }
+
+    int knockbacks = 0;
+    for (int step = 0; step < 200; ++step) {
+        for (std::size_t i = 0; i < bodies.size(); ++i) {
+            for (std::size_t j = i + 1; j < bodies.size(); ++j) {
+                bodies[i]->resolveCollision(*bodies[j]);
+                resolveCollision(registry, entities[i], entities[j]);
+            }
+        }
+        for (auto& body : bodies) {
+            body->update(0.016f, world);
+        }
+        updatePhysics(registry, 0.016f, world);
+
+        for (std::size_t i = 0; i < bodies.size(); ++i) {
+            CHECK(bodies[i]->getPosition() ==
+                  colliderBox(registry, entities[i])->position);
+            CHECK(bodies[i]->isKnockedBack() == isKnockedBack(registry, entities[i]));
+            knockbacks += bodies[i]->isKnockedBack() ? 1 : 0;
+        }
+    }
+    CHECK(knockbacks > 0);
+}
+
+void knockbackIsOptional() {
+    Registry registry;
+    const Entity pushed = makeBody(registry, {0.0f, 0.0f});
+    const Entity solid = makeBody(registry, {5.0f, 0.0f});
+    registry.remove<Knockback>(solid);
+
+    CHECK(resolveCollision(registry, pushed, solid));
+    CHECK(isKnockedBack(registry, pushed));
+    CHECK(registry.get<Velocity>(solid)->value == glm::vec2(0.0f));
+}
+
+void colliderOffsetIsRespected() {
+    Registry registry;
+    const Entity entity = makeBody(registry, {0.0f, 0.0f});
+    registry.get<Collider>(entity)->offset = {5.0f, 0.0f};
+    setVelocity(registry, entity, {-100.0f, 0.0f});
+
+    updatePhysics(registry, 0.1f, Dimensions{100, 100});
+
+    CHECK(registry.get<Transform>(entity)->position.x == -5.0f);
+    CHECK(registry.get<Velocity>(entity)->value.x == 100.0f);
+}
+
+void identicalCentersPushApart() {
+    Registry registry;
+    const Entity a = makeBody(registry, {10.0f, 10.0f});
+    const Entity b = makeBody(registry, {10.0f, 10.0f});
+
+    CHECK(resolveCollision(registry, a, b));
+    CHECK(registry.get<Velocity>(a)->value == -registry.get<Velocity>(b)->value);
+}
+
+void knockbackLocksAndRestoresVelocity() {
+    Registry registry;
+    const Entity a = makeBody(registry, {100.0f, 100.0f});
+    const Entity b = makeBody(registry, {105.0f, 100.0f});
+    setVelocity(registry, a, {10.0f, 0.0f});
+
+    CHECK(resolveCollision(registry, a, b));
+    setVelocity(registry, a, {0.0f, 50.0f});
+    CHECK(registry.get<Velocity>(a)->value == glm::vec2(-150.0f, 0.0f));
+
+    updatePhysics(registry, 0.3f, Dimensions{1000, 1000});
+    CHECK(!isKnockedBack(registry, a));
+    CHECK(registry.get<Velocity>(a)->value == glm::vec2(10.0f, 0.0f));
+}
+
+void missingComponentsAreIgnored() {
+    Registry registry;
+    const Entity body = makeBody(registry, {0.0f, 0.0f});
+    const Entity bare = registry.create();
+    registry.add(bare, Transform{{0.0f, 0.0f}});
+
+    CHECK(!colliderBox(registry, bare));
+    CHECK(!resolveCollision(registry, body, bare));
+    setVelocity(registry, bare, {1.0f, 1.0f});
+    CHECK(!registry.has<Velocity>(bare));
+}
+
+}
+}
+
+int main() {
+    vertex::matchesBodyPhysics();
+    vertex::knockbackIsOptional();
+    vertex::colliderOffsetIsRespected();
+    vertex::identicalCentersPushApart();
+    vertex::knockbackLocksAndRestoresVelocity();
+    vertex::missingComponentsAreIgnored();
+
+    std::printf("PhysicsSystem: all tests passed\n");
+    return 0;
+}
