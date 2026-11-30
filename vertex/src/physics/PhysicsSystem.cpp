@@ -61,12 +61,6 @@ std::optional<Aabb> colliderBox(const Registry& registry, Entity entity) {
     return Aabb{transform->position + collider->offset, collider->size};
 }
 
-bool checkCollision(const Registry& registry, Entity a, Entity b) {
-    const std::optional<Aabb> boxA = colliderBox(registry, a);
-    const std::optional<Aabb> boxB = colliderBox(registry, b);
-    return boxA && boxB && intersects(*boxA, *boxB);
-}
-
 bool resolveCollision(Registry& registry, Entity a, Entity b) {
     const std::optional<Aabb> boxA = colliderBox(registry, a);
     const std::optional<Aabb> boxB = colliderBox(registry, b);

@@ -18,7 +18,6 @@ void updatePhysics(Registry& registry, float deltaTime, const Tilemap& map);
 void setVelocity(Registry& registry, Entity entity, const glm::vec2& velocity);
 
 std::optional<Aabb> colliderBox(const Registry& registry, Entity entity);
-bool checkCollision(const Registry& registry, Entity a, Entity b);
 bool resolveCollision(Registry& registry, Entity a, Entity b);
 bool isKnockedBack(const Registry& registry, Entity entity);
 
