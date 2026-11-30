@@ -4,7 +4,7 @@
 #include <vertex/RenderSystem.h>
 #include <vertex/Renderer.h>
 #include <vertex/Window.h>
-#include <vertex/Physics.h>
+#include <vertex/PhysicsSystem.h>
 #include <vertex/Tilemap.h>
 #include <vertex/AssetStore.h>
 #include <vertex/Audio.h>
@@ -66,19 +66,21 @@ int main() {
     petals.minBrightness = 0.7f;
     vertex::ParticleEmitter petalTrail{petals};
 
-    // create dummy rectangles
-
-    vertex::BodyPhysics rectA({3 * tileSize, 9 * tileSize}, {14.0f, 14.0f});
-    vertex::BodyPhysics rectB({14 * tileSize, 9 * tileSize}, {14.0f, 14.0f});
-    vertex::BodyPhysics playerRect({2 * tileSize, 2 * tileSize}, {14.0f, 14.0f});
-
-    rectA.setVelocity({80.0f, 0.0f});
-    rectB.setVelocity({-30.0f, 0.0f});
-
     vertex::Registry registry;
-    const vertex::Entity player = registry.create();
-    registry.add(player, vertex::Transform{playerRect.getPosition()});
-    registry.add(player, vertex::Sprite{whiteSquare, {0, 0, 1, 1}, playerRect.getSize()});
+    auto makeBody = [&](const glm::vec2& position, const glm::vec2& velocity) {
+        const glm::vec2 size{14.0f, 14.0f};
+        const vertex::Entity entity = registry.create();
+        registry.add(entity, vertex::Transform{position});
+        registry.add(entity, vertex::Collider{{0.0f, 0.0f}, size});
+        registry.add(entity, vertex::Velocity{velocity});
+        registry.add(entity, vertex::Knockback{});
+        registry.add(entity, vertex::Sprite{whiteSquare, {0, 0, 1, 1}, size});
+        return entity;
+    };
+
+    const vertex::Entity rectA = makeBody({3 * tileSize, 9 * tileSize}, {80.0f, 0.0f});
+    const vertex::Entity rectB = makeBody({14 * tileSize, 9 * tileSize}, {-30.0f, 0.0f});
+    const vertex::Entity player = makeBody({2 * tileSize, 2 * tileSize}, {0.0f, 0.0f});
 
     double lastTime = window.time();
 
@@ -110,44 +112,38 @@ int main() {
         if (glm::length(dir) > 0.0f) {
             dir = glm::normalize(dir);
         }
-        playerRect.setVelocity(dir * moveSpeed);
+        vertex::setVelocity(registry, player, dir * moveSpeed);
 
         // check for collision
-        if (rectA.resolveCollision(rectB))
+        if (vertex::resolveCollision(registry, rectA, rectB))
             std::cout << "Basic Collision detected" << std::endl;
 
-        bool hitA = playerRect.resolveCollision(rectA);
-        bool hitB = playerRect.resolveCollision(rectB);
+        bool hitA = vertex::resolveCollision(registry, player, rectA);
+        bool hitB = vertex::resolveCollision(registry, player, rectB);
 
         if (hitA || hitB) {
             std::cout << "Player Collision detected" << std::endl;
             audio.playDelay("hit", soundDelay);
         }
 
-        rectA.update(dt, *level);
-        rectB.update(dt, *level);
-        playerRect.update(dt, *level);
-        glm::vec3 colorA = rectA.isKnockedBack() ? glm::vec3(1.0f, 0.0f, 0.0f)
-                                                 : glm::vec3(1.0f, 1.0f, 1.0f);
-        glm::vec3 colorB = rectB.isKnockedBack() ? glm::vec3(1.0f, 0.0f, 0.0f)
-                                                 : glm::vec3(1.0f, 1.0f, 1.0f);
-        glm::vec3 colorC = playerRect.isKnockedBack() ? glm::vec3(1.0f, 0.0f, 0.0f)
-                                                      : glm::vec3(1.0f, 1.0f, 1.0f);
+        vertex::updatePhysics(registry, dt, *level);
 
-        // bridge until physics moves onto the ECS
-        vertex::Transform& playerTransform = *registry.get<vertex::Transform>(player);
-        playerTransform.position = playerRect.getPosition();
-        registry.get<vertex::Sprite>(player)->tint = glm::vec4(colorC, 1.0f);
+        registry.each<vertex::Sprite, vertex::Knockback>(
+            [](vertex::Entity, vertex::Sprite& sprite, vertex::Knockback& knockback) {
+                sprite.tint = knockback.active ? glm::vec4(1.0f, 0.0f, 0.0f, 1.0f)
+                                               : glm::vec4(1.0f);
+            });
+
+        const vertex::Aabb playerBox = *vertex::colliderBox(registry, player);
+        const glm::vec2 playerCenter = playerBox.position + playerBox.size / 2.0f;
 
         const bool moving = glm::length(dir) > 0.0f;
-        petalTrail.update(dt, playerRect.getPosition() + playerRect.getSize() / 2.0f,
-                          dir * moveSpeed, moving);
+        petalTrail.update(dt, playerCenter, dir * moveSpeed, moving);
 
         const vertex::Dimensions framebuffer = window.framebufferSize();
         renderer.setViewport(framebuffer.width, framebuffer.height);
         camera.viewportSize = {framebuffer.width, framebuffer.height};
-        camera.position =
-            playerTransform.position + registry.get<vertex::Sprite>(player)->size / 2.0f;
+        camera.position = playerCenter;
         camera.clampTo(worldSize);
 
         const vertex::Rect view{camera.position - camera.halfExtent(),
@@ -156,10 +152,6 @@ int main() {
         renderer.clear({0.10f, 0.11f, 0.15f, 1.0f});
         renderer.begin(camera);
         level->draw(renderer, view);
-        renderer.drawSprite(*whiteSquare, rectA.getPosition(), rectA.getSize(),
-                            {0, 0, 1, 1}, glm::vec4(colorA, 1.0f));
-        renderer.drawSprite(*whiteSquare, rectB.getPosition(), rectB.getSize(),
-                            {0, 0, 1, 1}, glm::vec4(colorB, 1.0f));
         petalTrail.draw(renderer, *petalTexture);
         vertex::drawSprites(registry, renderer);
         renderer.end();

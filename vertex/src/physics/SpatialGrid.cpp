@@ -31,9 +31,8 @@ void SpatialGrid::reset(const glm::vec2& origin, const glm::vec2& extent,
     }
 }
 
-void SpatialGrid::insert(std::uint32_t id, const glm::vec2& position,
-                         const glm::vec2& size) {
-    const CellRange range = cellRange(position, size);
+void SpatialGrid::insert(std::uint32_t id, const Aabb& box) {
+    const CellRange range = cellRange(box);
     for (int row = range.minRow; row <= range.maxRow; ++row) {
         for (int column = range.minColumn; column <= range.maxColumn; ++column) {
             mCells[static_cast<std::size_t>(row * mColumns + column)].push_back(id);
@@ -41,11 +40,10 @@ void SpatialGrid::insert(std::uint32_t id, const glm::vec2& position,
     }
 }
 
-void SpatialGrid::query(const glm::vec2& position, const glm::vec2& size,
-                        std::vector<std::uint32_t>& out) const {
+void SpatialGrid::query(const Aabb& box, std::vector<std::uint32_t>& out) const {
     out.clear();
 
-    const CellRange range = cellRange(position, size);
+    const CellRange range = cellRange(box);
     for (int row = range.minRow; row <= range.maxRow; ++row) {
         for (int column = range.minColumn; column <= range.maxColumn; ++column) {
             const auto& cell = mCells[static_cast<std::size_t>(row * mColumns + column)];
@@ -58,10 +56,9 @@ void SpatialGrid::query(const glm::vec2& position, const glm::vec2& size,
     out.erase(std::unique(out.begin(), out.end()), out.end());
 }
 
-SpatialGrid::CellRange SpatialGrid::cellRange(const glm::vec2& position,
-                                              const glm::vec2& size) const {
-    const glm::vec2 minOffset = position - mOrigin;
-    const glm::vec2 maxOffset = position + size - mOrigin;
+SpatialGrid::CellRange SpatialGrid::cellRange(const Aabb& box) const {
+    const glm::vec2 minOffset = box.position - mOrigin;
+    const glm::vec2 maxOffset = box.position + box.size - mOrigin;
 
     return {clampedCell(minOffset.x, mCellSize, mColumns),
             clampedCell(minOffset.y, mCellSize, mRows),
