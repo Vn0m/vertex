@@ -6,14 +6,10 @@
 
 namespace vertex {
 
-void GridCollision::resolve(std::vector<std::unique_ptr<BodyPhysics>>& bodies) {
-    if (bodies.size() < 2) {
+void GridCollision::resolve(Registry& registry, const std::vector<Entity>& entities) {
+    gatherBodies(registry, entities);
+    if (mBoxes.size() < 2) {
         return;
-    }
-
-    mBoxes.clear();
-    for (const auto& body : bodies) {
-        mBoxes.push_back({body->getPosition(), body->getSize()});
     }
 
     glm::vec2 minCorner = mBoxes[0].position;
@@ -36,7 +32,7 @@ void GridCollision::resolve(std::vector<std::unique_ptr<BodyPhysics>>& bodies) {
         mGrid.query(mBoxes[i], mNeighbors);
         for (const std::uint32_t j : mNeighbors) {
             if (j > i) {
-                bodies[i]->resolveCollision(*bodies[j]);
+                resolvePair(registry, i, j);
             }
         }
     }

@@ -9,6 +9,7 @@ add_library(vertex STATIC
     src/physics/PhysicsSystem.cpp
     src/physics/QuadTree.cpp
     src/physics/SpatialGrid.cpp
+    src/physics/CollisionMethod.cpp
     src/physics/BruteForceCollision.cpp
     src/physics/GridCollision.cpp
     src/physics/QuadTreeCollision.cpp

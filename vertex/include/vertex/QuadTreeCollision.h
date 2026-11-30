@@ -14,13 +14,12 @@ public:
         return "quadtree";
     }
 
-    void resolve(std::vector<std::unique_ptr<BodyPhysics>>& bodies) override;
+    void resolve(Registry& registry, const std::vector<Entity>& entities) override;
 
 private:
     static constexpr float kMinNodeSizeFactor = 1.0f;
 
     QuadTree mTree;
-    std::vector<Aabb> mBoxes;
     std::vector<std::uint32_t> mNeighbors;
 };
 

@@ -2,6 +2,9 @@
 #include <vertex/CollisionMethod.h>
 #include <vertex/GridCollision.h>
 #include <vertex/QuadTreeCollision.h>
+#include <vertex/Components.h>
+#include <vertex/PhysicsSystem.h>
+#include <vertex/Registry.h>
 
 #include "Check.h"
 #include <cmath>
@@ -12,7 +15,10 @@
 
 namespace {
 
-using Bodies = std::vector<std::unique_ptr<vertex::BodyPhysics>>;
+struct World {
+    vertex::Registry registry;
+    std::vector<vertex::Entity> bodies;
+};
 
 constexpr float kStepDelta = 0.016f;
 constexpr int kSteps = 200;
@@ -24,7 +30,7 @@ struct Scenario {
     vertex::Dimensions world;
 };
 
-Bodies createBodies(const Scenario& scenario) {
+void createBodies(World& world, const Scenario& scenario) {
     std::mt19937 rng{1};
     std::uniform_real_distribution<float> randomX{0.0f,
                                                   scenario.world.width - kBodySize.x};
@@ -33,21 +39,16 @@ Bodies createBodies(const Scenario& scenario) {
     std::uniform_real_distribution<float> randomSpeed{40.0f, 160.0f};
     std::uniform_real_distribution<float> randomAngle{0.0f, kTwoPi};
 
-    Bodies bodies;
     for (int i = 0; i < scenario.bodyCount; ++i) {
-        auto body = std::make_unique<vertex::BodyPhysics>(
-            glm::vec2{randomX(rng), randomY(rng)}, kBodySize);
+        const vertex::Entity entity = world.registry.create();
+        world.registry.add(entity, vertex::Transform{{randomX(rng), randomY(rng)}});
+        world.registry.add(entity, vertex::Collider{{0.0f, 0.0f}, kBodySize});
         const float angle = randomAngle(rng);
         const float speed = randomSpeed(rng);
-        body->setVelocity({speed * std::cos(angle), speed * std::sin(angle)});
-        bodies.push_back(std::move(body));
-    }
-    return bodies;
-}
-
-void update(Bodies& bodies, const vertex::Dimensions& world) {
-    for (auto& body : bodies) {
-        body->update(kStepDelta, world);
+        world.registry.add(
+            entity, vertex::Velocity{{speed * std::cos(angle), speed * std::sin(angle)}});
+        world.registry.add(entity, vertex::Knockback{});
+        world.bodies.push_back(entity);
     }
 }
 
@@ -60,22 +61,29 @@ std::vector<std::unique_ptr<vertex::CollisionMethod>> methodsUnderTest() {
 }
 
 void checkMatchesBruteForce(vertex::CollisionMethod& method, const Scenario& scenario) {
-    Bodies expected = createBodies(scenario);
-    Bodies actual = createBodies(scenario);
+    World expected;
+    World actual;
+    createBodies(expected, scenario);
+    createBodies(actual, scenario);
     vertex::BruteForceCollision brute;
     int knockbacks = 0;
 
     for (int step = 0; step < kSteps; ++step) {
-        brute.resolve(expected);
-        method.resolve(actual);
-        update(expected, scenario.world);
-        update(actual, scenario.world);
+        brute.resolve(expected.registry, expected.bodies);
+        method.resolve(actual.registry, actual.bodies);
+        vertex::updatePhysics(expected.registry, kStepDelta, scenario.world);
+        vertex::updatePhysics(actual.registry, kStepDelta, scenario.world);
 
-        for (std::size_t i = 0; i < expected.size(); ++i) {
-            const glm::vec2 want = expected[i]->getPosition();
-            const glm::vec2 got = actual[i]->getPosition();
+        for (std::size_t i = 0; i < expected.bodies.size(); ++i) {
+            const vertex::Entity wantBody = expected.bodies[i];
+            const vertex::Entity gotBody = actual.bodies[i];
+            const glm::vec2 want =
+                vertex::colliderBox(expected.registry, wantBody)->position;
+            const glm::vec2 got = vertex::colliderBox(actual.registry, gotBody)->position;
+            const bool wantKnocked = vertex::isKnockedBack(expected.registry, wantBody);
             const bool matches =
-                want == got && expected[i]->isKnockedBack() == actual[i]->isKnockedBack();
+                want == got &&
+                wantKnocked == vertex::isKnockedBack(actual.registry, gotBody);
             if (!matches) {
                 std::fprintf(stderr,
                              "%s, %d bodies: body %zu differs at step %d "
@@ -84,7 +92,7 @@ void checkMatchesBruteForce(vertex::CollisionMethod& method, const Scenario& sce
                              got.x, got.y);
             }
             CHECK(matches);
-            if (expected[i]->isKnockedBack()) {
+            if (wantKnocked) {
                 ++knockbacks;
             }
         }

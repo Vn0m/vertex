@@ -2,6 +2,9 @@
 #include <vertex/CollisionMethod.h>
 #include <vertex/GridCollision.h>
 #include <vertex/QuadTreeCollision.h>
+#include <vertex/Components.h>
+#include <vertex/PhysicsSystem.h>
+#include <vertex/Registry.h>
 #include <vertex/Renderer.h>
 #include <vertex/Texture.h>
 #include <vertex/Window.h>
@@ -18,7 +21,6 @@
 namespace {
 
 using Clock = std::chrono::steady_clock;
-using Bodies = std::vector<std::unique_ptr<vertex::BodyPhysics>>;
 
 constexpr float kStepDelta = 0.016f;
 constexpr int kDefaultBodyCount = 1000;
@@ -49,21 +51,24 @@ struct FrameTimings {
     }
 };
 
-Bodies createBodies(int count) {
+std::vector<vertex::Entity> createBodies(vertex::Registry& registry, int count) {
     std::mt19937 rng{1};
     std::uniform_real_distribution<float> randomX{0.0f, kWorld.width - kBodySize.x};
     std::uniform_real_distribution<float> randomY{0.0f, kWorld.height - kBodySize.y};
     std::uniform_real_distribution<float> randomSpeed{40.0f, 160.0f};
     std::uniform_real_distribution<float> randomAngle{0.0f, kTwoPi};
 
-    Bodies bodies;
+    std::vector<vertex::Entity> bodies;
     for (int i = 0; i < count; ++i) {
-        auto body = std::make_unique<vertex::BodyPhysics>(
-            glm::vec2{randomX(rng), randomY(rng)}, kBodySize);
+        const vertex::Entity entity = registry.create();
+        registry.add(entity, vertex::Transform{{randomX(rng), randomY(rng)}});
+        registry.add(entity, vertex::Collider{{0.0f, 0.0f}, kBodySize});
         const float angle = randomAngle(rng);
         const float speed = randomSpeed(rng);
-        body->setVelocity({speed * std::cos(angle), speed * std::sin(angle)});
-        bodies.push_back(std::move(body));
+        registry.add(
+            entity, vertex::Velocity{{speed * std::cos(angle), speed * std::sin(angle)}});
+        registry.add(entity, vertex::Knockback{});
+        bodies.push_back(entity);
     }
     return bodies;
 }
@@ -129,7 +134,8 @@ int main(int argc, char** argv) {
 
     vertex::Texture texture{std::string(VERTEX_BENCH_ASSET_DIR) + "/white.png"};
 
-    Bodies bodies = createBodies(bodyCount);
+    vertex::Registry registry;
+    const std::vector<vertex::Entity> bodies = createBodies(registry, bodyCount);
     FrameTimings timings;
     Clock::time_point lastReport = Clock::now();
 
@@ -138,22 +144,20 @@ int main(int argc, char** argv) {
         window.pollEvents();
 
         const Clock::time_point collideStart = Clock::now();
-        method->resolve(bodies);
+        method->resolve(registry, bodies);
 
         const Clock::time_point updateStart = Clock::now();
-        for (auto& body : bodies) {
-            body->update(kStepDelta, framebuffer);
-        }
+        vertex::updatePhysics(registry, kStepDelta, framebuffer);
 
         const Clock::time_point drawStart = Clock::now();
         renderer.clear({0.10f, 0.11f, 0.15f, 1.0f});
         renderer.begin(camera);
-        for (const auto& body : bodies) {
-            const glm::vec4 tint = body->isKnockedBack()
+        for (const vertex::Entity body : bodies) {
+            const glm::vec4 tint = vertex::isKnockedBack(registry, body)
                                        ? glm::vec4{1.0f, 0.0f, 0.0f, 1.0f}
                                        : glm::vec4{1.0f};
-            renderer.drawSprite(texture, body->getPosition(), body->getSize(),
-                                {0, 0, 1, 1}, tint);
+            const vertex::Aabb box = *vertex::colliderBox(registry, body);
+            renderer.drawSprite(texture, box.position, box.size, {0, 0, 1, 1}, tint);
         }
         renderer.end();
         const Clock::time_point drawEnd = Clock::now();

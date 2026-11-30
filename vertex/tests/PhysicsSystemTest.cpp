@@ -1,3 +1,4 @@
+#include <vertex/BruteForceCollision.h>
 #include <vertex/Components.h>
 #include <vertex/Physics.h>
 #include <vertex/PhysicsSystem.h>
@@ -42,14 +43,15 @@ void matchesBodyPhysics() {
         setVelocity(registry, entities.back(), velocity);
     }
 
+    BruteForceCollision brute;
     int knockbacks = 0;
     for (int step = 0; step < 200; ++step) {
         for (std::size_t i = 0; i < bodies.size(); ++i) {
             for (std::size_t j = i + 1; j < bodies.size(); ++j) {
                 bodies[i]->resolveCollision(*bodies[j]);
-                resolveCollision(registry, entities[i], entities[j]);
             }
         }
+        brute.resolve(registry, entities);
         for (auto& body : bodies) {
             body->update(0.016f, world);
         }
