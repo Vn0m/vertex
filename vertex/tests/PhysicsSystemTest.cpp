@@ -1,12 +1,10 @@
 #include <vertex/BruteForceCollision.h>
 #include <vertex/Components.h>
-#include <vertex/Physics.h>
 #include <vertex/PhysicsSystem.h>
 #include <vertex/Registry.h>
 
 #include "Check.h"
 #include <cstdio>
-#include <memory>
 #include <random>
 #include <vector>
 
@@ -23,45 +21,50 @@ Entity makeBody(Registry& registry, const glm::vec2& position,
     return entity;
 }
 
-void matchesBodyPhysics() {
-    const Dimensions world{400, 300};
+struct World {
+    Registry registry;
+    std::vector<Entity> bodies;
+};
+
+void createBodies(World& world, const Dimensions& bounds) {
     const glm::vec2 size{20.0f, 20.0f};
     std::mt19937 rng{1};
     std::uniform_real_distribution<float> random{0.0f, 1.0f};
-
-    std::vector<std::unique_ptr<BodyPhysics>> bodies;
-    std::vector<Entity> entities;
-    Registry registry;
-    for (int i = 0; i < 300; ++i) {
-        const glm::vec2 position{random(rng) * (world.width - size.x),
-                                 random(rng) * (world.height - size.y)};
-        const glm::vec2 velocity{random(rng) * 320.0f - 160.0f,
-                                 random(rng) * 320.0f - 160.0f};
-        bodies.push_back(std::make_unique<BodyPhysics>(position, size));
-        bodies.back()->setVelocity(velocity);
-        entities.push_back(makeBody(registry, position, size));
-        setVelocity(registry, entities.back(), velocity);
+    for (int i = 0; i < 100; ++i) {
+        const glm::vec2 position{random(rng) * (bounds.width - size.x),
+                                 random(rng) * (bounds.height - size.y)};
+        world.bodies.push_back(makeBody(world.registry, position, size));
+        setVelocity(world.registry, world.bodies.back(),
+                    {random(rng) * 320.0f - 160.0f, random(rng) * 320.0f - 160.0f});
     }
+}
+
+void bruteForceMatchesEveryPair() {
+    const Dimensions bounds{200, 150};
+    World expected;
+    World actual;
+    createBodies(expected, bounds);
+    createBodies(actual, bounds);
 
     BruteForceCollision brute;
     int knockbacks = 0;
     for (int step = 0; step < 200; ++step) {
-        for (std::size_t i = 0; i < bodies.size(); ++i) {
-            for (std::size_t j = i + 1; j < bodies.size(); ++j) {
-                bodies[i]->resolveCollision(*bodies[j]);
+        for (std::size_t i = 0; i < expected.bodies.size(); ++i) {
+            for (std::size_t j = i + 1; j < expected.bodies.size(); ++j) {
+                resolveCollision(expected.registry, expected.bodies[i],
+                                 expected.bodies[j]);
             }
         }
-        brute.resolve(registry, entities);
-        for (auto& body : bodies) {
-            body->update(0.016f, world);
-        }
-        updatePhysics(registry, 0.016f, world);
+        brute.resolve(actual.registry, actual.bodies);
+        updatePhysics(expected.registry, 0.016f, bounds);
+        updatePhysics(actual.registry, 0.016f, bounds);
 
-        for (std::size_t i = 0; i < bodies.size(); ++i) {
-            CHECK(bodies[i]->getPosition() ==
-                  colliderBox(registry, entities[i])->position);
-            CHECK(bodies[i]->isKnockedBack() == isKnockedBack(registry, entities[i]));
-            knockbacks += bodies[i]->isKnockedBack() ? 1 : 0;
+        for (std::size_t i = 0; i < expected.bodies.size(); ++i) {
+            const bool knocked = isKnockedBack(expected.registry, expected.bodies[i]);
+            CHECK(colliderBox(expected.registry, expected.bodies[i])->position ==
+                  colliderBox(actual.registry, actual.bodies[i])->position);
+            CHECK(knocked == isKnockedBack(actual.registry, actual.bodies[i]));
+            knockbacks += knocked ? 1 : 0;
         }
     }
     CHECK(knockbacks > 0);
@@ -130,7 +133,7 @@ void missingComponentsAreIgnored() {
 }
 
 int main() {
-    vertex::matchesBodyPhysics();
+    vertex::bruteForceMatchesEveryPair();
     vertex::knockbackIsOptional();
     vertex::colliderOffsetIsRespected();
     vertex::identicalCentersPushApart();

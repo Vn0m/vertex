@@ -101,45 +101,4 @@ void moveAndSlide(Aabb& box, glm::vec2& velocity, float deltaTime, const Tilemap
     }
 }
 
-BodyPhysics::BodyPhysics(const glm::vec2& position, const glm::vec2& size)
-    : mBox{position, size} {}
-
-void BodyPhysics::update(float deltaTime, const Tilemap& map) {
-    tickKnockback(mKnockback, mVelocity, deltaTime);
-    moveAndSlide(mBox, mVelocity, deltaTime, map);
-}
-
-void BodyPhysics::update(float deltaTime, const Dimensions& windowSize) {
-    tickKnockback(mKnockback, mVelocity, deltaTime);
-    moveAndBounce(mBox, mVelocity, deltaTime, windowSize);
-}
-
-void BodyPhysics::setVelocity(const glm::vec2& velocity) {
-    if (!mKnockback.active) {
-        mVelocity = velocity;
-    }
-}
-
-bool BodyPhysics::checkCollision(const BodyPhysics& other) const {
-    return intersects(mBox, other.mBox);
-}
-
-bool BodyPhysics::resolveCollision(BodyPhysics& other) {
-    if (!checkCollision(other)) {
-        return false;
-    }
-    const glm::vec2 direction = pushDirection(mBox, other.mBox);
-    startKnockback(mKnockback, mVelocity, direction);
-    startKnockback(other.mKnockback, other.mVelocity, -direction);
-    return true;
-}
-
-glm::vec2 BodyPhysics::getPosition() const {
-    return mBox.position;
-}
-
-glm::vec2 BodyPhysics::getSize() const {
-    return mBox.size;
-}
-
 }
