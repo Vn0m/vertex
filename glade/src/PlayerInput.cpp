@@ -1,6 +1,7 @@
 #include "PlayerInput.h"
 
 #include <vertex/Components.h>
+#include <vertex/PhysicsSystem.h>
 #include <vertex/Registry.h>
 #include <vertex/Window.h>
 
@@ -20,7 +21,10 @@ void playerInput(vertex::Registry& registry, vertex::Window& window, float speed
     }
 
     registry.each<Player, vertex::Velocity>(
-        [&](vertex::Entity, Player&, vertex::Velocity& velocity) {
+        [&](vertex::Entity entity, Player&, vertex::Velocity& velocity) {
+            if (vertex::isKnockedBack(registry, entity)) {
+                return;
+            }
             velocity.value = dir * speed;
         });
 }

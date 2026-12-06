@@ -12,6 +12,9 @@
 #include <string>
 #include <algorithm>
 
+#include "GameComponents.h"
+#include "PlayerInput.h"
+
 namespace {
 std::string gameAsset(const std::string& relativePath) {
     return std::string(GLADE_ASSET_DIR) + "/" + relativePath;
@@ -81,6 +84,7 @@ int main() {
     const vertex::Entity rectA = makeBody({3 * tileSize, 9 * tileSize}, {80.0f, 0.0f});
     const vertex::Entity rectB = makeBody({14 * tileSize, 9 * tileSize}, {-30.0f, 0.0f});
     const vertex::Entity player = makeBody({2 * tileSize, 2 * tileSize}, {0.0f, 0.0f});
+    registry.add(player, Player{});
 
     double lastTime = window.time();
 
@@ -94,25 +98,12 @@ int main() {
     while (!window.shouldClose()) {
         window.pollEvents();
 
-        // user input block
-
         const double now = window.time();
         const float moveSpeed = 200.0f;
         const float dt = std::min(static_cast<float>(now - lastTime), 0.05f);
         lastTime = now;
 
-        // movement vector allows for diagonal movement
-        glm::vec2 dir{0.0f, 0.0f};
-        if (window.isKeyDown(vertex::Key::A)) dir.x -= 1.0f;
-        if (window.isKeyDown(vertex::Key::D)) dir.x += 1.0f;
-        if (window.isKeyDown(vertex::Key::W)) dir.y -= 1.0f;
-        if (window.isKeyDown(vertex::Key::S)) dir.y += 1.0f;
-
-        // normalizing direction makes it so that diagonal movement doesn't move faster
-        if (glm::length(dir) > 0.0f) {
-            dir = glm::normalize(dir);
-        }
-        vertex::setVelocity(registry, player, dir * moveSpeed);
+        playerInput(registry, window, moveSpeed);
 
         // check for collision
         if (vertex::resolveCollision(registry, rectA, rectB))
@@ -137,8 +128,9 @@ int main() {
         const vertex::Aabb playerBox = *vertex::colliderBox(registry, player);
         const glm::vec2 playerCenter = playerBox.position + playerBox.size / 2.0f;
 
-        const bool moving = glm::length(dir) > 0.0f;
-        petalTrail.update(dt, playerCenter, dir * moveSpeed, moving);
+        const glm::vec2 playerVelocity = registry.get<vertex::Velocity>(player)->value;
+        const bool moving = glm::length(playerVelocity) > 0.0f;
+        petalTrail.update(dt, playerCenter, playerVelocity, moving);
 
         const vertex::Dimensions framebuffer = window.framebufferSize();
         renderer.setViewport(framebuffer.width, framebuffer.height);
