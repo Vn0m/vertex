@@ -26,4 +26,10 @@ struct Collider {
     glm::vec2 size{0.0f};
 };
 
+struct Knockback {
+    glm::vec2 originalVelocity{0.0f};
+    float timer{0.0f};
+    bool active{false};
+};
+
 }

@@ -10,7 +10,7 @@ public:
         return "brute";
     }
 
-    void resolve(std::vector<std::unique_ptr<BodyPhysics>>& bodies) override;
+    void resolve(Registry& registry, const std::vector<Entity>& entities) override;
 };
 
 }

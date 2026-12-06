@@ -14,12 +14,11 @@ public:
         return "quadtree";
     }
 
-    void resolve(std::vector<std::unique_ptr<BodyPhysics>>& bodies) override;
+    void resolve(Registry& registry, const std::vector<Entity>& entities) override;
 
 private:
     static constexpr float kMinNodeSizeFactor = 1.0f;
 
-    // Kept between frames so tree nodes and the neighbor buffer reuse their memory.
     QuadTree mTree;
     std::vector<std::uint32_t> mNeighbors;
 };
