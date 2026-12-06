@@ -15,4 +15,6 @@ struct Rect {
     glm::vec2 size{0.0f};
 };
 
+using Aabb = Rect;
+
 }

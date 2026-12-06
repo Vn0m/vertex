@@ -1,131 +1,104 @@
 #include "vertex/Physics.h"
-#include "vertex/Tilemap.h"
 
 #include <cmath>
 
+#include <glm/glm.hpp>
+
+#include "vertex/Tilemap.h"
+
 namespace vertex {
 
-BodyPhysics::BodyPhysics(const glm::vec2& position, const glm::vec2& size)
-    : mPosition(position), mSize(size) {}
+namespace {
 
-void BodyPhysics::tickKnockback(float deltaTime) {
-    if (mIsKnockback) {
-        mKnockbackTimer -= deltaTime;
-        if (mKnockbackTimer <= 0.0f) {
-            mIsKnockback = false;
-            mVelocity = mOriginalVelocity;
-        }
-    }
+constexpr float kKnockbackSpeed = 150.0f;
+constexpr float kKnockbackDuration = 0.25f;
+
 }
 
-void BodyPhysics::update(float deltaTime, const Tilemap& map) {
-    tickKnockback(deltaTime);
-
-    const float tileSize = static_cast<float>(map.getTileSize());
-
-    for (int axis = 0; axis < 2; ++axis) {
-        mPosition[axis] += mVelocity[axis] * deltaTime;
-        if (!map.overlapsSolid(mPosition, mSize)) {
-            continue;
-        }
-
-        if (mVelocity[axis] > 0.0f) {
-            const float wall = std::floor((mPosition[axis] + mSize[axis]) / tileSize);
-            mPosition[axis] = wall * tileSize - mSize[axis];
-        } else if (mVelocity[axis] < 0.0f) {
-            const float wall = std::floor(mPosition[axis] / tileSize);
-            mPosition[axis] = (wall + 1.0f) * tileSize;
-        }
-
-        mVelocity[axis] = 0.0f;
-    }
-}
-
-// updated to account for window dimensions as rigid body
-void BodyPhysics::update(float deltaTime, const Dimensions& windowSize) {
-    tickKnockback(deltaTime);
-
-    // velocity application
-    // x(T + deltaTime)
-    // x(T) + v(T) * deltaTime
-    mPosition += mVelocity * deltaTime;
-
-    // window dimensions
-    float winWidth = static_cast<float>(windowSize.width);
-    float winHeight = static_cast<float>(windowSize.height);
-
-    // left wall
-    if (mPosition.x <= 0.0f) {
-        mPosition.x = 0.0f;
-        mVelocity.x *= -1.0f;
-    }
-    // right wall
-    else if (mPosition.x + mSize.x >= winWidth) {
-        mPosition.x = winWidth - mSize.x;
-        mVelocity.x *= -1.0f;
-    }
-
-    // top wall
-    if (mPosition.y <= 0.0f) {
-        mPosition.y = 0.0f;
-        mVelocity.y *= -1.0f;
-    }
-    // bottom wall
-    else if (mPosition.y + mSize.y >= winHeight) {
-        mPosition.y = winHeight - mSize.y;
-        mVelocity.y *= -1.0f;
-    }
-}
-
-void BodyPhysics::setVelocity(const glm::vec2& velocity) {
-    if (!mIsKnockback) mVelocity = velocity;
-}
-
-bool BodyPhysics::checkCollision(const BodyPhysics& other) const {
-    bool collisionX = mPosition.x + mSize.x > other.mPosition.x &&
-                      other.mPosition.x + other.mSize.x > mPosition.x;
-
-    bool collisionY = mPosition.y + mSize.y > other.mPosition.y &&
-                      other.mPosition.y + other.mSize.y > mPosition.y;
-
+bool intersects(const Aabb& a, const Aabb& b) {
+    const bool collisionX =
+        a.position.x + a.size.x > b.position.x && b.position.x + b.size.x > a.position.x;
+    const bool collisionY =
+        a.position.y + a.size.y > b.position.y && b.position.y + b.size.y > a.position.y;
     return collisionX && collisionY;
 }
 
-bool BodyPhysics::resolveCollision(BodyPhysics& other) {
-    if (checkCollision(other)) {
-        float knockbackSpeed = 150.0f;
-        float knockbackDuration = 0.25f;
+glm::vec2 pushDirection(const Aabb& from, const Aabb& other) {
+    const glm::vec2 centerFrom = from.position + (from.size * 0.5f);
+    const glm::vec2 centerOther = other.position + (other.size * 0.5f);
+    const glm::vec2 delta = centerFrom - centerOther;
+    if (delta == glm::vec2{0.0f, 0.0f}) {
+        return {1.0f, 0.0f};
+    }
+    return glm::normalize(delta);
+}
 
-        glm::vec2 centerA = mPosition + (mSize * 0.5f);
-        glm::vec2 centerB = other.mPosition + (other.mSize * 0.5f);
+void startKnockback(Knockback& knockback, glm::vec2& velocity,
+                    const glm::vec2& direction) {
+    if (knockback.active) {
+        return;
+    }
+    knockback.originalVelocity = velocity;
+    velocity = direction * kKnockbackSpeed;
+    knockback.timer = kKnockbackDuration;
+    knockback.active = true;
+}
 
-        glm::vec2 pushDirA = glm::normalize(centerA - centerB);
-        glm::vec2 pushDirB = -pushDirA;
+void tickKnockback(Knockback& knockback, glm::vec2& velocity, float deltaTime) {
+    if (!knockback.active) {
+        return;
+    }
+    knockback.timer -= deltaTime;
+    if (knockback.timer <= 0.0f) {
+        knockback.active = false;
+        velocity = knockback.originalVelocity;
+    }
+}
 
-        if (!mIsKnockback) {
-            mOriginalVelocity = mVelocity;
-            mVelocity = pushDirA * knockbackSpeed;
-            mKnockbackTimer = knockbackDuration;
-            mIsKnockback = true;
-        }
+void moveAndBounce(Aabb& box, glm::vec2& velocity, float deltaTime,
+                   const Dimensions& bounds) {
+    box.position += velocity * deltaTime;
 
-        if (!other.mIsKnockback) {
-            other.mOriginalVelocity = other.mVelocity;
-            other.mVelocity = pushDirB * knockbackSpeed;
-            other.mKnockbackTimer = knockbackDuration;
-            other.mIsKnockback = true;
-        }
-        return true;
+    const float width = static_cast<float>(bounds.width);
+    const float height = static_cast<float>(bounds.height);
+
+    if (box.position.x <= 0.0f) {
+        box.position.x = 0.0f;
+        velocity.x *= -1.0f;
+    } else if (box.position.x + box.size.x >= width) {
+        box.position.x = width - box.size.x;
+        velocity.x *= -1.0f;
     }
 
-    return false;
+    if (box.position.y <= 0.0f) {
+        box.position.y = 0.0f;
+        velocity.y *= -1.0f;
+    } else if (box.position.y + box.size.y >= height) {
+        box.position.y = height - box.size.y;
+        velocity.y *= -1.0f;
+    }
 }
 
-glm::vec2 BodyPhysics::getPosition() const {
-    return mPosition;
-}
-glm::vec2 BodyPhysics::getSize() const {
-    return mSize;
+void moveAndSlide(Aabb& box, glm::vec2& velocity, float deltaTime, const Tilemap& map) {
+    const float tileSize = static_cast<float>(map.getTileSize());
+
+    for (int axis = 0; axis < 2; ++axis) {
+        box.position[axis] += velocity[axis] * deltaTime;
+        if (!map.overlapsSolid(box.position, box.size)) {
+            continue;
+        }
+
+        if (velocity[axis] > 0.0f) {
+            const float wall =
+                std::floor((box.position[axis] + box.size[axis]) / tileSize);
+            box.position[axis] = wall * tileSize - box.size[axis];
+        } else if (velocity[axis] < 0.0f) {
+            const float wall = std::floor(box.position[axis] / tileSize);
+            box.position[axis] = (wall + 1.0f) * tileSize;
+        }
+
+        velocity[axis] = 0.0f;
+    }
 }
 
 }

@@ -6,8 +6,10 @@ add_library(vertex STATIC
     src/Particle.cpp
     src/Shader.cpp
     src/physics/Physics.cpp
+    src/physics/PhysicsSystem.cpp
     src/physics/QuadTree.cpp
     src/physics/SpatialGrid.cpp
+    src/physics/CollisionMethod.cpp
     src/physics/BruteForceCollision.cpp
     src/physics/GridCollision.cpp
     src/physics/QuadTreeCollision.cpp
@@ -35,7 +37,7 @@ else()
     target_compile_options(vertex PRIVATE -Wall -Wextra -Wpedantic)
 endif()
 
-foreach(_test SparseSet Registry Camera BroadPhase Audio)
+foreach(_test SparseSet Registry Camera BroadPhase PhysicsSystem Audio)
     set(_target vertex_${_test}Test)
 
     add_executable(${_target} tests/${_test}Test.cpp)

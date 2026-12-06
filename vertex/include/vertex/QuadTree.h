@@ -5,6 +5,8 @@
 
 #include <glm/vec2.hpp>
 
+#include "vertex/types.h"
+
 namespace vertex {
 
 class QuadTree {
@@ -16,10 +18,9 @@ public:
 
     void reset(const glm::vec2& origin, const glm::vec2& extent, float minNodeSize);
 
-    void insert(std::uint32_t id, const glm::vec2& position, const glm::vec2& size);
+    void insert(std::uint32_t id, const Aabb& box);
 
-    void query(const glm::vec2& position, const glm::vec2& size,
-               std::vector<std::uint32_t>& out) const;
+    void query(const Aabb& box, std::vector<std::uint32_t>& out) const;
 
     int nodeCount() const {
         return mNodeCount;
