@@ -15,7 +15,7 @@ namespace {
 
 void changeState(EnemyAI& ai, AIState next) {
     ai.state = next;
-    ai.currentStateTimer= 0.0f;
+    ai.currentStateTimer = 0.0f;
 }
 
 // true if a wall is directly in front of the box in the patrol direction.

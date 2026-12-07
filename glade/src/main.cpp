@@ -95,7 +95,7 @@ int main() {
     registry.add(rectA, EnemyAI{});
 
     EnemyAI leftWalker;
-    
+
     leftWalker.patrolDir = -1.0f;
     registry.add(rectB, leftWalker);
 
@@ -120,7 +120,7 @@ int main() {
         const float moveSpeed = 200.0f;
         const float dt = std::min(static_cast<float>(now - lastTime), 0.05f);
         lastTime = now;
-        
+
         playerInput(registry, window, moveSpeed);
         updateEnemies(registry, *level, player, dt);
         // check for collision
