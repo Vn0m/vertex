@@ -12,6 +12,7 @@
 #include <vertex/Texture.h>
 #include <iostream>
 #include <string>
+#include <vector>
 #include <algorithm>
 #include <cmath>
 
@@ -42,17 +43,16 @@ int main() {
 
     vertex::Texture* whiteSquare =
         assets.loadTexture("white", gameAsset("textures/white.png"));
-    vertex::Texture* petalTexture =
-        assets.loadTexture("petal", gameAsset("textures/petal.png"));
     vertex::Texture* tileset =
         assets.loadTexture("glade", gameAsset("tileset/glade_tileset.png"));
     vertex::Texture* playerSheet =
         assets.loadTexture("player", gameAsset("sprites/characters/ninja_green.png"));
 
-    if (!whiteSquare || !petalTexture || !tileset || !playerSheet) {
+    if (!whiteSquare || !tileset || !playerSheet) {
         return 1;
     }
     const float canopyDepth = 0.5f;
+    const float particleDepth = 0.4f;
     vertex::Tilemap* level =
         assets.loadTilemap("glade", {16,
                                      "glade",
@@ -67,15 +67,27 @@ int main() {
     const float tileSize = static_cast<float>(level->getTileSize());
     const glm::vec2 worldSize{level->getWidth() * tileSize,
                               level->getHeight() * tileSize};
-    vertex::EmitterSettings petals;
-    petals.maxParticles = 300;
-    petals.size = 14.0f;
-    petals.jitter = 8.0f;
-    petals.inheritVelocity = -0.1f;
-    petals.spread = 20.0f;
-    petals.spin = 3.0f;
-    petals.minBrightness = 0.7f;
-    vertex::ParticleEmitter petalTrail{petals};
+    vertex::EmitterSettings swing;
+    swing.maxParticles = 60;
+    swing.size = 5.0f;
+    swing.spawnInterval = 0.015f;
+    swing.lifetime = 0.2f;
+    swing.jitter = 5.0f;
+    swing.spread = 10.0f;
+    swing.spin = 6.0f;
+    swing.minBrightness = 0.8f;
+    vertex::ParticleEmitter swingTrail{swing};
+
+    vertex::EmitterSettings sparks;
+    sparks.maxParticles = 120;
+    sparks.size = 4.0f;
+    sparks.lifetime = 0.35f;
+    sparks.jitter = 2.0f;
+    sparks.spread = 80.0f;
+    sparks.spin = 8.0f;
+    sparks.minBrightness = 0.6f;
+    vertex::ParticleEmitter hitSparks{sparks};
+    std::vector<vertex::HitEvent> hitEvents;
 
     vertex::Registry registry;
     auto makeBody = [&](const glm::vec2& position, const glm::vec2& velocity) {
@@ -144,8 +156,12 @@ int main() {
             audio.playDelay("hit", soundDelay);
         }
 
-        if (vertex::resolveHits(registry) > 0) {
+        hitEvents.clear();
+        if (vertex::resolveHits(registry, &hitEvents) > 0) {
             audio.playDelay("hit", soundDelay);
+        }
+        for (const vertex::HitEvent& hit : hitEvents) {
+            hitSparks.burst(hit.position, {0.0f, 0.0f}, 12);
         }
         vertex::updateLifetimes(registry, dt);
 
@@ -167,9 +183,17 @@ int main() {
         const vertex::Aabb playerBox = *vertex::colliderBox(registry, player);
         const glm::vec2 playerCenter = playerBox.position + playerBox.size / 2.0f;
 
-        const glm::vec2 playerVelocity = registry.get<vertex::Velocity>(player)->value;
-        const bool moving = glm::length(playerVelocity) > 0.0f;
-        petalTrail.update(dt, playerCenter, playerVelocity, moving);
+        glm::vec2 swingCenter{0.0f};
+        bool swinging = false;
+        registry.each<vertex::Hitbox, vertex::Transform>(
+            [&](vertex::Entity, vertex::Hitbox& hitbox, vertex::Transform& transform) {
+                if (hitbox.team == kTeamPlayer) {
+                    swingCenter = transform.position + hitbox.offset + hitbox.size * 0.5f;
+                    swinging = true;
+                }
+            });
+        swingTrail.update(dt, swingCenter, {0.0f, 0.0f}, swinging);
+        hitSparks.update(dt, {0.0f, 0.0f}, {0.0f, 0.0f}, false);
 
         const vertex::Dimensions framebuffer = window.framebufferSize();
         renderer.setViewport(framebuffer.width, framebuffer.height);
@@ -185,10 +209,12 @@ int main() {
         renderer.begin(camera);
         level->draw(renderer, view);
         vertex::drawSprites(registry, renderer);
-
+        renderer.setDepth(particleDepth);
         renderer.setDepthWrite(false);
-        petalTrail.draw(renderer, *petalTexture);
+        swingTrail.draw(renderer, *whiteSquare);
+        hitSparks.draw(renderer, *whiteSquare);
         renderer.setDepthWrite(true);
+        renderer.setDepth(0.0f);
         renderer.end();
 
         window.swapBuffers();
