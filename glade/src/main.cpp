@@ -8,9 +8,11 @@
 #include <vertex/Tilemap.h>
 #include <vertex/AssetStore.h>
 #include <vertex/Audio.h>
+#include <vertex/Texture.h>
 #include <iostream>
 #include <string>
 #include <algorithm>
+#include <cmath>
 
 #include "GameComponents.h"
 #include "PlayerInput.h"
@@ -35,25 +37,28 @@ int main() {
     vertex::AssetStore assets;
 
     vertex::Camera camera;
-    camera.zoom = 2.0f;
 
     vertex::Texture* whiteSquare =
         assets.loadTexture("white", gameAsset("textures/white.png"));
     vertex::Texture* petalTexture =
         assets.loadTexture("petal", gameAsset("textures/petal.png"));
     vertex::Texture* tileset =
-        assets.loadTexture("dungeon", gameAsset("tileset/Dungeon_Tileset.png"));
+        assets.loadTexture("glade", gameAsset("tileset/glade_tileset.png"));
+    vertex::Texture* playerSheet =
+        assets.loadTexture("player", gameAsset("sprites/characters/ninja_green.png"));
 
-    if (!whiteSquare || !petalTexture || !tileset) {
+    if (!whiteSquare || !petalTexture || !tileset || !playerSheet) {
         return 1;
     }
-    vertex::Tilemap* level =
-        assets.loadTilemap("demo", {16,
-                                    "dungeon",
-                                    {gameAsset("maps/demo_base_layer.csv"),
-                                     gameAsset("maps/demo_decoration_layer.csv")},
-                                    gameAsset("maps/demo_collision_layer.csv")});
-    if (!level) {
+    vertex::Tilemap* level = assets.loadTilemap(
+        "glade", {16,
+                  "glade",
+                  {gameAsset("maps/glade_ground.csv"), gameAsset("maps/glade_detail.csv"),
+                   gameAsset("maps/glade_objects.csv")},
+                  gameAsset("maps/glade_collision.csv")});
+    vertex::Tilemap* canopy = assets.loadTilemap(
+        "glade_above", {16, "glade", {gameAsset("maps/glade_above.csv")}, ""});
+    if (!level || !canopy) {
         return 1;
     }
     const float tileSize = static_cast<float>(level->getTileSize());
@@ -81,10 +86,14 @@ int main() {
         return entity;
     };
 
-    const vertex::Entity rectA = makeBody({3 * tileSize, 9 * tileSize}, {80.0f, 0.0f});
-    const vertex::Entity rectB = makeBody({14 * tileSize, 9 * tileSize}, {-30.0f, 0.0f});
-    const vertex::Entity player = makeBody({2 * tileSize, 2 * tileSize}, {0.0f, 0.0f});
+    const vertex::Entity rectA = makeBody({76 * tileSize, 60 * tileSize}, {80.0f, 0.0f});
+    const vertex::Entity rectB = makeBody({88 * tileSize, 60 * tileSize}, {-30.0f, 0.0f});
+    const vertex::Entity player = makeBody({80 * tileSize, 64 * tileSize}, {0.0f, 0.0f});
     registry.add(player, Player{});
+    *registry.get<vertex::Sprite>(player) = vertex::Sprite{
+        playerSheet, {0.0f, 0.0f, 16.0f / 64.0f, 16.0f / 112.0f}, {16.0f, 16.0f}};
+    *registry.get<vertex::Collider>(player) =
+        vertex::Collider{{3.0f, 10.0f}, {10.0f, 6.0f}};
 
     double lastTime = window.time();
 
@@ -135,6 +144,7 @@ int main() {
         const vertex::Dimensions framebuffer = window.framebufferSize();
         renderer.setViewport(framebuffer.width, framebuffer.height);
         camera.viewportSize = {framebuffer.width, framebuffer.height};
+        camera.zoom = std::max(1.0f, std::round(framebuffer.height / 250.0f));
         camera.position = playerCenter;
         camera.clampTo(worldSize);
 
@@ -146,6 +156,7 @@ int main() {
         level->draw(renderer, view);
         petalTrail.draw(renderer, *petalTexture);
         vertex::drawSprites(registry, renderer);
+        canopy->draw(renderer, view);
         renderer.end();
 
         window.swapBuffers();
