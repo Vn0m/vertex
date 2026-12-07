@@ -14,6 +14,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "EnemyAI.h"
 #include "GameComponents.h"
 #include "PlayerInput.h"
 
@@ -89,7 +90,15 @@ int main() {
     const vertex::Entity rectA = makeBody({76 * tileSize, 60 * tileSize}, {80.0f, 0.0f});
     const vertex::Entity rectB = makeBody({88 * tileSize, 60 * tileSize}, {-30.0f, 0.0f});
     const vertex::Entity player = makeBody({80 * tileSize, 64 * tileSize}, {0.0f, 0.0f});
+
     registry.add(player, Player{});
+    registry.add(rectA, EnemyAI{});
+
+    EnemyAI leftWalker;
+    
+    leftWalker.patrolDir = -1.0f;
+    registry.add(rectB, leftWalker);
+
     *registry.get<vertex::Sprite>(player) = vertex::Sprite{
         playerSheet, {0.0f, 0.0f, 16.0f / 64.0f, 16.0f / 112.0f}, {16.0f, 16.0f}};
     *registry.get<vertex::Collider>(player) =
@@ -111,9 +120,9 @@ int main() {
         const float moveSpeed = 200.0f;
         const float dt = std::min(static_cast<float>(now - lastTime), 0.05f);
         lastTime = now;
-
+        
         playerInput(registry, window, moveSpeed);
-
+        updateEnemies(registry, *level, player, dt);
         // check for collision
         if (vertex::resolveCollision(registry, rectA, rectB))
             std::cout << "Basic Collision detected" << std::endl;
@@ -129,9 +138,16 @@ int main() {
         vertex::updatePhysics(registry, dt, *level);
 
         registry.each<vertex::Sprite, vertex::Knockback>(
-            [](vertex::Entity, vertex::Sprite& sprite, vertex::Knockback& knockback) {
-                sprite.tint = knockback.active ? glm::vec4(1.0f, 0.0f, 0.0f, 1.0f)
-                                               : glm::vec4(1.0f);
+            [&](vertex::Entity entity, vertex::Sprite& sprite,
+                vertex::Knockback& knockback) {
+                const EnemyAI* ai = registry.get<EnemyAI>(entity);
+                if (knockback.active) {
+                    sprite.tint = glm::vec4(1.0f, 0.0f, 0.0f, 1.0f);
+                } else if (ai != nullptr && ai->state == AIState::Chase) {
+                    sprite.tint = glm::vec4(1.0f, 0.6f, 0.2f, 1.0f);
+                } else {
+                    sprite.tint = glm::vec4(1.0f);
+                }
             });
 
         const vertex::Aabb playerBox = *vertex::colliderBox(registry, player);
