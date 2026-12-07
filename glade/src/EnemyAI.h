@@ -1,17 +1,13 @@
 #pragma once
-
+#include <vertex/Entity.h>
 namespace vertex{
-    enum class AIState {Patrol,Chase};
-
-    struct EnemyAI {
-    AIState state{AIState::Patrol};
-    float timer{0.0f};          // seconds in the current state
-    float patrolDir{1.0f};      // +1 right, -1 left
-
-    // tuning, so different enemies can share the code
-    float patrolSpeed{40.0f};
-    float chaseSpeed{70.0f};
-    float chaseStart{80.0f};    // start chasing inside this distance
-    float chaseStop{120.0f};    // give up beyond this distance
-    };
+    class Registry;
+    class Tilemap;
 }
+
+// updates statemachine for each entity with an enemyAI component
+// sets vloecity for frame
+// call before update physics
+// target is the player for now but could be set to any entity
+void updateEnemies(vertex::Registry& registry, const vertex::Tilemap& map,
+                    vertex::Entity target, float deltaTime);
