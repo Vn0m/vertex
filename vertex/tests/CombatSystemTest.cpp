@@ -100,6 +100,19 @@ void hitboxOffsetIsRespected() {
     CHECK(registry.get<Health>(target)->current == 4);
 }
 
+void hitEventsReportTargetAndPosition() {
+    Registry registry;
+    makeHitbox(registry, {0.0f, 0.0f}, kPlayers, 5);
+    const Entity target = makeTarget(registry, {5.0f, 0.0f}, kEnemies, 5);
+
+    std::vector<HitEvent> hits;
+    CHECK(resolveHits(registry, &hits) == 1);
+    CHECK(hits.size() == 1);
+    CHECK(hits[0].target == target);
+    CHECK(hits[0].position == glm::vec2(10.0f, 5.0f));
+    CHECK(!registry.valid(target));
+}
+
 void lifetimeExpires() {
     Registry registry;
     const Entity shortLived = registry.create();
@@ -126,6 +139,7 @@ int main() {
     vertex::zeroHealthDestroysTarget();
     vertex::targetWithoutHealthOrKnockbackIsStillHit();
     vertex::hitboxOffsetIsRespected();
+    vertex::hitEventsReportTargetAndPosition();
     vertex::lifetimeExpires();
 
     std::printf("CombatSystem: all tests passed\n");

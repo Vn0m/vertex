@@ -9,7 +9,7 @@
 
 namespace vertex {
 
-int resolveHits(Registry& registry) {
+int resolveHits(Registry& registry, std::vector<HitEvent>* events) {
     int hits = 0;
     std::vector<Entity> defeated;
 
@@ -28,6 +28,9 @@ int resolveHits(Registry& registry) {
             }
 
             ++hits;
+            if (events != nullptr) {
+                events->push_back({target, hurtArea.position + hurtArea.size * 0.5f});
+            }
             if (Health* health = registry.get<Health>(target)) {
                 health->current -= hitbox.damage;
                 if (health->current <= 0) {
