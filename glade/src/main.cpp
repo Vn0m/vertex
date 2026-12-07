@@ -50,13 +50,12 @@ int main() {
     if (!whiteSquare || !petalTexture || !tileset || !playerSheet) {
         return 1;
     }
-    vertex::Tilemap* level =
-        assets.loadTilemap("glade", {16,
-                                     "glade",
-                                     {gameAsset("maps/glade_ground.csv"),
-                                      gameAsset("maps/glade_detail.csv"),
-                                      gameAsset("maps/glade_objects.csv")},
-                                     gameAsset("maps/glade_collision.csv")});
+    vertex::Tilemap* level = assets.loadTilemap(
+        "glade", {16,
+                  "glade",
+                  {gameAsset("maps/glade_ground.csv"), gameAsset("maps/glade_detail.csv"),
+                   gameAsset("maps/glade_objects.csv")},
+                  gameAsset("maps/glade_collision.csv")});
     vertex::Tilemap* canopy = assets.loadTilemap(
         "glade_above", {16, "glade", {gameAsset("maps/glade_above.csv")}, ""});
     if (!level || !canopy) {
@@ -93,7 +92,8 @@ int main() {
     registry.add(player, Player{});
     *registry.get<vertex::Sprite>(player) = vertex::Sprite{
         playerSheet, {0.0f, 0.0f, 16.0f / 64.0f, 16.0f / 112.0f}, {16.0f, 16.0f}};
-    *registry.get<vertex::Collider>(player) = vertex::Collider{{3.0f, 10.0f}, {10.0f, 6.0f}};
+    *registry.get<vertex::Collider>(player) =
+        vertex::Collider{{3.0f, 10.0f}, {10.0f, 6.0f}};
 
     double lastTime = window.time();
 
