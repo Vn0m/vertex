@@ -5,6 +5,7 @@
 #include <vertex/Renderer.h>
 #include <vertex/Window.h>
 #include <vertex/PhysicsSystem.h>
+#include <vertex/CombatSystem.h>
 #include <vertex/Tilemap.h>
 #include <vertex/AssetStore.h>
 #include <vertex/Audio.h>
@@ -90,16 +91,22 @@ int main() {
 
     const vertex::Entity rectA = makeBody({76 * tileSize, 60 * tileSize}, {80.0f, 0.0f});
     const vertex::Entity rectB = makeBody({88 * tileSize, 60 * tileSize}, {-30.0f, 0.0f});
+    for (const vertex::Entity rect : {rectA, rectB}) {
+        registry.add(rect, vertex::Hurtbox{{0.0f, 0.0f}, {14.0f, 14.0f}, kTeamEnemy});
+        registry.add(rect, vertex::Health{3, 3});
+    }
     const vertex::Entity player = makeBody({80 * tileSize, 64 * tileSize}, {0.0f, 0.0f});
 
     registry.add(player, Player{});
+    registry.add(player, Facing{});
+    registry.add(player, vertex::Hurtbox{{0.0f, 0.0f}, {16.0f, 16.0f}, kTeamPlayer});
+    registry.add(player, vertex::Health{5, 5});
     registry.add(rectA, EnemyAI{});
 
     EnemyAI leftWalker;
 
     leftWalker.patrolDir = -1.0f;
     registry.add(rectB, leftWalker);
-
     *registry.get<vertex::Sprite>(player) = vertex::Sprite{
         playerSheet, {0.0f, 0.0f, 16.0f / 64.0f, 16.0f / 112.0f}, {16.0f, 16.0f}};
     *registry.get<vertex::Collider>(player) =
@@ -123,6 +130,7 @@ int main() {
         lastTime = now;
 
         playerInput(registry, window, moveSpeed);
+        playerAttack(registry, window);
         updateEnemies(registry, *level, player, dt);
         // check for collision
         if (vertex::resolveCollision(registry, rectA, rectB))
@@ -135,6 +143,11 @@ int main() {
             std::cout << "Player Collision detected" << std::endl;
             audio.playDelay("hit", soundDelay);
         }
+
+        if (vertex::resolveHits(registry) > 0) {
+            audio.playDelay("hit", soundDelay);
+        }
+        vertex::updateLifetimes(registry, dt);
 
         vertex::updatePhysics(registry, dt, *level);
 
