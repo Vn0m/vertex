@@ -21,6 +21,7 @@ void changeState(EnemyAI& ai, AIState next) {
 // true if a wall is directly in front of the box in the patrol direction.
 // The box is nudged one pixel that way and checked against the map, which
 // catches a wall touching any part of the box's leading edge.
+//
 bool wallAhead(const vertex::Tilemap& map, const vertex::Aabb& box, float direction) {
     const glm::vec2 nudged = box.position + glm::vec2{direction, 0.0f};
     return map.overlapsSolid(nudged, box.size);
@@ -36,7 +37,6 @@ void updateEnemies(vertex::Registry& registry, const vertex::Tilemap& map,
         [&](vertex::Entity entity, EnemyAI& ai, vertex::Velocity& velocity) {
             ai.currentStateTimer += deltaTime;
 
-            // knockback owns the velocity until it ends
             if (vertex::isKnockedBack(registry, entity)) {
                 return;
             }
@@ -56,7 +56,6 @@ void updateEnemies(vertex::Registry& registry, const vertex::Tilemap& map,
                 hasTarget = true;
             }
 
-            // decide whether to change state
             switch (ai.state) {
                 case AIState::Patrol:
                     if (hasTarget && distance < ai.chaseStartDist) {
@@ -70,7 +69,6 @@ void updateEnemies(vertex::Registry& registry, const vertex::Tilemap& map,
                     break;
             }
 
-            // act on the current state
             switch (ai.state) {
                 case AIState::Patrol:
                     if (wallAhead(map, *box, ai.patrolDir)) {
@@ -79,7 +77,6 @@ void updateEnemies(vertex::Registry& registry, const vertex::Tilemap& map,
                     velocity.value = {ai.patrolDir * ai.patrolSpeed, 0.0f};
                     break;
                 case AIState::Chase:
-                    // straight at the target; physics slides it along any wall in the way
                     velocity.value = distance > 0.0f ? toTarget / distance * ai.chaseSpeed
                                                      : glm::vec2{0.0f};
                     break;
