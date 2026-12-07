@@ -18,10 +18,8 @@ void changeState(EnemyAI& ai, AIState next) {
     ai.currentStateTimer = 0.0f;
 }
 
-// true if a wall is directly in front of the box in the patrol direction.
-// The box is nudged one pixel that way and checked against the map, which
-// catches a wall touching any part of the box's leading edge.
-//
+// checks if wall is ahread of the direction
+// the ai is moving
 bool wallAhead(const vertex::Tilemap& map, const vertex::Aabb& box, float direction) {
     const glm::vec2 nudged = box.position + glm::vec2{direction, 0.0f};
     return map.overlapsSolid(nudged, box.size);
