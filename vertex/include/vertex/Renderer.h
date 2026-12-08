@@ -43,12 +43,16 @@ public:
 
     void setViewport(int width, int height);
 
+    void setDepth(float depth) {
+        mDepth = depth;
+    }
+
     enum class BlendMode { Alpha, Additive };
     void setBlendMode(BlendMode mode);
 
 private:
     struct RenderVertex {
-        glm::vec2 position;
+        glm::vec3 position;
         glm::vec2 uv;
         glm::vec4 color;
     };
@@ -72,6 +76,7 @@ private:
     Texture* mTexture{nullptr};
     int mDrawCalls{0};
     int mSpritesDrawn{0};
+    float mDepth{0.0f};
     glm::vec2 mViewMin{0.0f};
     glm::vec2 mViewMax{0.0f};
 };

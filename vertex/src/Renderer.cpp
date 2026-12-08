@@ -62,7 +62,7 @@ bool Renderer::init() {
                  indices.data(), GL_STATIC_DRAW);
 
     const int stride = sizeof(RenderVertex);
-    glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, stride,
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, stride,
                           (void*)offsetof(RenderVertex, position));
     glEnableVertexAttribArray(0);
 
@@ -93,6 +93,7 @@ void Renderer::begin(const Camera& camera) {
     mTexture = nullptr;
     mDrawCalls = 0;
     mSpritesDrawn = 0;
+    mDepth = 0.0f;
 }
 
 void Renderer::drawSprite(Texture& tex, glm::vec2 pos, glm::vec2 size, glm::vec4 uvRect,
@@ -147,10 +148,10 @@ void Renderer::pushQuad(Texture& tex, const std::array<glm::vec2, 4>& corners,
     const glm::vec2 uvMin{uvRect.x, uvRect.y};
     const glm::vec2 uvMax = uvMin + glm::vec2{uvRect.z, uvRect.w};
 
-    mVertices.push_back({corners[0], uvMin, tint});
-    mVertices.push_back({corners[1], {uvMax.x, uvMin.y}, tint});
-    mVertices.push_back({corners[2], uvMax, tint});
-    mVertices.push_back({corners[3], {uvMin.x, uvMax.y}, tint});
+    mVertices.push_back({{corners[0], mDepth}, uvMin, tint});
+    mVertices.push_back({{corners[1], mDepth}, {uvMax.x, uvMin.y}, tint});
+    mVertices.push_back({{corners[2], mDepth}, uvMax, tint});
+    mVertices.push_back({{corners[3], mDepth}, {uvMin.x, uvMax.y}, tint});
 }
 
 void Renderer::end() {
