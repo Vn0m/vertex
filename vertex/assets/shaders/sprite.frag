@@ -8,4 +8,7 @@ uniform sampler2D picture;
 
 void main() {
     fragColor = texture(picture, texCoords) * color;
+    if (fragColor.a < 0.01) {
+        discard;
+    }
 }
