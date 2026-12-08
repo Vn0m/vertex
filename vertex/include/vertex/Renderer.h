@@ -47,6 +47,8 @@ public:
         mDepth = depth;
     }
 
+    void setDepthWrite(bool enabled);
+
     enum class BlendMode { Alpha, Additive };
     void setBlendMode(BlendMode mode);
 

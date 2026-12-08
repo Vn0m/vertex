@@ -81,6 +81,7 @@ bool Renderer::init() {
 }
 
 void Renderer::clear(const glm::vec4& color) {
+    glDepthMask(GL_TRUE);
     glClearColor(color.r, color.g, color.b, color.a);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 }
@@ -187,6 +188,11 @@ void Renderer::setBlendMode(BlendMode mode) {
     flush();
     glBlendFunc(GL_SRC_ALPHA,
                 mode == BlendMode::Additive ? GL_ONE : GL_ONE_MINUS_SRC_ALPHA);
+}
+
+void Renderer::setDepthWrite(bool enabled) {
+    flush();
+    glDepthMask(enabled ? GL_TRUE : GL_FALSE);
 }
 
 void Renderer::setViewport(int width, int height) {

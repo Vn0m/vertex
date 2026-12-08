@@ -154,9 +154,14 @@ int main() {
         renderer.clear({0.10f, 0.11f, 0.15f, 1.0f});
         renderer.begin(camera);
         level->draw(renderer, view);
-        petalTrail.draw(renderer, *petalTexture);
         vertex::drawSprites(registry, renderer);
+        renderer.setDepth(0.5f);
         canopy->draw(renderer, view);
+        renderer.setDepth(0.0f);
+
+        renderer.setDepthWrite(false);
+        petalTrail.draw(renderer, *petalTexture);
+        renderer.setDepthWrite(true);
         renderer.end();
 
         window.swapBuffers();
