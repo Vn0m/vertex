@@ -118,15 +118,12 @@ int main() {
         window.pollEvents();
 
         const double now = window.time();
-        const float moveSpeed = 200.0f;
+        const float moveSpeed = 90.0f;
         const float dt = std::min(static_cast<float>(now - lastTime), 0.05f);
         lastTime = now;
 
         playerInput(registry, window, moveSpeed);
         updateEnemies(registry, *level, player, dt);
-        // check for collision
-        if (vertex::resolveCollision(registry, rectA, rectB))
-            std::cout << "Basic Collision detected" << std::endl;
 
         bool hitA = vertex::resolveCollision(registry, player, rectA);
         bool hitB = vertex::resolveCollision(registry, player, rectB);
