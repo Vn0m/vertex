@@ -44,8 +44,8 @@ Tilemap* AssetStore::loadTilemap(const std::string& tilemapName,
     Tilemap& map = it->second;
 
     bool ok = map.valid();
-    for (const std::string& layer : tilemapDesc.layers) {
-        ok = ok && map.loadLayer(layer);
+    for (const LayerDesc& layer : tilemapDesc.layers) {
+        ok = ok && map.loadLayer(layer.path, layer.depth);
     }
 
     if (ok && !tilemapDesc.collision.empty()) {

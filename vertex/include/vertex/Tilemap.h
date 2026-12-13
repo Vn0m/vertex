@@ -10,6 +10,7 @@ namespace vertex {
 struct Layer {
     std::string name;
     std::vector<int> cells{};
+    float depth{0.0f};
 };
 
 class Tilemap {
@@ -29,7 +30,7 @@ public:
     // stores the pointer to texture and computes m tiles per row from the texture's width
     void setTileset(Texture* texture);
     // parses one csv into a new visual layer and returns bool
-    bool loadLayer(const std::string& path);
+    bool loadLayer(const std::string& path, float depth = 0.0f);
     // parses one csv into a collision grid
     bool loadCollision(const std::string& path);
 
