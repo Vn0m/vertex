@@ -1,6 +1,7 @@
 add_executable(glade
     src/main.cpp
     src/PlayerInput.cpp
+    src/EnemyAI.cpp
 )
 
 target_link_libraries(glade PRIVATE vertex)
