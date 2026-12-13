@@ -9,7 +9,6 @@
 #include <vertex/AssetStore.h>
 #include <vertex/Audio.h>
 #include <vertex/Texture.h>
-#include <iostream>
 #include <string>
 #include <algorithm>
 #include <cmath>
@@ -101,7 +100,7 @@ int main() {
     registry.add(rectB, leftWalker);
 
     *registry.get<vertex::Sprite>(player) = vertex::Sprite{
-        playerSheet, {0.0f, 0.0f, 16.0f / 64.0f, 16.0f / 112.0f}, {16.0f, 16.0f}};
+        playerSheet, vertex::frameRect(*playerSheet, {16, 16}, 0, 0), {16.0f, 16.0f}};
     *registry.get<vertex::Collider>(player) =
         vertex::Collider{{3.0f, 10.0f}, {10.0f, 6.0f}};
 
@@ -129,7 +128,6 @@ int main() {
         bool hitB = vertex::resolveCollision(registry, player, rectB);
 
         if (hitA || hitB) {
-            std::cout << "Player Collision detected" << std::endl;
             audio.playDelay("hit", soundDelay);
         }
 
