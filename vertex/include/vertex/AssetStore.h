@@ -6,10 +6,15 @@
 
 namespace vertex {
 
+struct LayerDesc {
+    std::string path;
+    float depth{0.0f};
+};
+
 struct TilemapDesc {
     int tileSize{16};
     std::string tileset;
-    std::vector<std::string> layers;
+    std::vector<LayerDesc> layers;
     std::string collision;
 };
 

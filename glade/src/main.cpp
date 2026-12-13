@@ -50,15 +50,16 @@ int main() {
     if (!whiteSquare || !petalTexture || !tileset || !playerSheet) {
         return 1;
     }
-    vertex::Tilemap* level = assets.loadTilemap(
-        "glade", {16,
-                  "glade",
-                  {gameAsset("maps/glade_ground.csv"), gameAsset("maps/glade_detail.csv"),
-                   gameAsset("maps/glade_objects.csv")},
-                  gameAsset("maps/glade_collision.csv")});
-    vertex::Tilemap* canopy = assets.loadTilemap(
-        "glade_above", {16, "glade", {gameAsset("maps/glade_above.csv")}, ""});
-    if (!level || !canopy) {
+    const float canopyDepth = 0.5f;
+    vertex::Tilemap* level =
+        assets.loadTilemap("glade", {16,
+                                     "glade",
+                                     {{gameAsset("maps/glade_ground.csv")},
+                                      {gameAsset("maps/glade_detail.csv")},
+                                      {gameAsset("maps/glade_objects.csv")},
+                                      {gameAsset("maps/glade_above.csv"), canopyDepth}},
+                                     gameAsset("maps/glade_collision.csv")});
+    if (!level) {
         return 1;
     }
     const float tileSize = static_cast<float>(level->getTileSize());
@@ -154,9 +155,11 @@ int main() {
         renderer.clear({0.10f, 0.11f, 0.15f, 1.0f});
         renderer.begin(camera);
         level->draw(renderer, view);
-        petalTrail.draw(renderer, *petalTexture);
         vertex::drawSprites(registry, renderer);
-        canopy->draw(renderer, view);
+
+        renderer.setDepthWrite(false);
+        petalTrail.draw(renderer, *petalTexture);
+        renderer.setDepthWrite(true);
         renderer.end();
 
         window.swapBuffers();

@@ -61,6 +61,12 @@ cmake --build build-release --parallel
 ./bin/vertex_SpriteBench 50000 2
 ```
 
+## Credits
+
+Glade's art (characters, monsters, tileset, particles, UI) is from the
+[Ninja Adventure asset pack](https://pixel-boy.itch.io/ninja-adventure-asset-pack)
+by Pixel-boy and AAA, released under CC0.
+
 ## License
 
 See [LICENSE](LICENSE).

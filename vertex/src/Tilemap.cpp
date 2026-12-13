@@ -118,7 +118,7 @@ void Tilemap::setTileset(Texture* texture) {
     mTileCount = mTilesPerRow * (texture->getDimensions().height / mTileSize);
 }
 
-bool Tilemap::loadLayer(const std::string& path) {
+bool Tilemap::loadLayer(const std::string& path, float depth) {
     if (mValid == false) return false;
     std::vector<int> cells;
     int width = 0;
@@ -145,7 +145,7 @@ bool Tilemap::loadLayer(const std::string& path) {
         mWidth = width;
         mHeight = height;
     }
-    mLayers.push_back(Layer{path, std::move(cells)});
+    mLayers.push_back(Layer{path, std::move(cells), depth});
     return true;
 }
 
@@ -198,6 +198,7 @@ void Tilemap::draw(Renderer& renderer, const Rect& view) const {
     const glm::vec2 size{ts, ts};
 
     for (const Layer& layer : mLayers) {
+        renderer.setDepth(layer.depth);
         for (int y = firstY; y < endY; ++y) {
             for (int x = firstX; x < endX; ++x) {
                 const int tile = layer.cells[index(x, y)];
@@ -210,6 +211,7 @@ void Tilemap::draw(Renderer& renderer, const Rect& view) const {
             }
         }
     }
+    renderer.setDepth(0.0f);
 }
 glm::ivec2 Tilemap::worldToCell(glm::vec2 position) const {
     const float ts = static_cast<float>(mTileSize);

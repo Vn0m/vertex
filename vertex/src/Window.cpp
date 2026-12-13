@@ -49,6 +49,7 @@ bool Window::tryCreate(const Dimensions& dimensions, const std::string& title) {
     // macOS refuses a 3.2+ core context without this
     glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, GLFW_TRUE);
     glfwWindowHint(GLFW_RESIZABLE, GLFW_TRUE);
+    glfwWindowHint(GLFW_DEPTH_BITS, 24);
     glfwWindowHintString(GLFW_WAYLAND_APP_ID, "glade");
 
     mWindowPtr = glfwCreateWindow(dimensions.width, dimensions.height, title.c_str(),
