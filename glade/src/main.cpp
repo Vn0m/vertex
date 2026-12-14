@@ -115,8 +115,8 @@ int main() {
         window.pollEvents();
 
         const double now = window.time();
-        const float walkSpeed = 90.0f;
-        const float runSpeed = 150.0f;
+        const float walkSpeed = 75.0f;
+        const float runSpeed = 120.0f;
         const float dt = std::min(static_cast<float>(now - lastTime), 0.05f);
         lastTime = now;
 
