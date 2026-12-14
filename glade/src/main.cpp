@@ -132,17 +132,8 @@ int main() {
         registry.add(enemy, Hurtbox{{0.0f, 0.0f}, {16.0f, 16.0f}, kTeamEnemy});
         registry.add(enemy, Health{3, 3});
     }
-    const vertex::Entity player = makeBody({80 * tileSize, 64 * tileSize}, playerSheet,
-                                           layer::Player, layer::Enemy);
-
-    registry.add(player, Player{});
-    registry.add(player, Facing{});
-    registry.add(player, Hurtbox{{0.0f, 0.0f}, {16.0f, 16.0f}, kTeamPlayer});
-    registry.add(player, Health{5, 5});
-
     MeleeAttack sword;
     sword.team = kTeamPlayer;
-    registry.add(player, sword);
 
     ProjectileAttack fireball;
     fireball.texture = fireSheet;
@@ -153,7 +144,24 @@ int main() {
     fireball.speed = 240.0f;
     fireball.duration = 1.2f;
     fireball.team = kTeamPlayer;
-    registry.add(player, fireball);
+
+    const glm::vec2 playerSpawn{80 * tileSize, 64 * tileSize};
+    auto spawnPlayer = [&]() {
+        const vertex::Entity entity =
+            makeBody(playerSpawn, playerSheet, layer::Player, layer::Enemy);
+        registry.add(entity, Player{});
+        registry.add(entity, Facing{});
+        registry.add(entity, Hurtbox{{0.0f, 0.0f}, {16.0f, 16.0f}, kTeamPlayer, 1.0f});
+        registry.add(entity, Health{5, 5});
+        registry.add(entity, sword);
+        registry.add(entity, fireball);
+        return entity;
+    };
+    vertex::Entity player = spawnPlayer();
+    constexpr float kPlayerRespawnDelay = 1.0f;
+    float playerRespawnTimer = 0.0f;
+    bool playerRespawning = false;
+
     registry.add(slime, EnemyAI{});
 
     EnemyAI leftWalker;
@@ -238,6 +246,19 @@ int main() {
         }
         for (const vertex::Aabb& wallHit : combat.wallHits) {
             worldAudio.onWorldHit(audio, *level, wallHit);
+        }
+
+        if (!registry.valid(player)) {
+            if (!playerRespawning) {
+                playerRespawning = true;
+                playerRespawnTimer = kPlayerRespawnDelay;
+            } else {
+                playerRespawnTimer -= dt;
+                if (playerRespawnTimer <= 0.0f) {
+                    player = spawnPlayer();
+                    playerRespawning = false;
+                }
+            }
         }
 
         vertex::updatePhysics(registry, dt, *level);
