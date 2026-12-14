@@ -4,6 +4,7 @@ add_library(vertex STATIC
     src/Renderer.cpp
     src/RenderSystem.cpp
     src/AnimationSystem.cpp
+    src/Text.cpp
     src/Particle.cpp
     src/Shader.cpp
     src/physics/Physics.cpp
