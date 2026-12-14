@@ -3,6 +3,9 @@
 #include "vertex/Components.h"
 #include "vertex/Physics.h"
 #include "vertex/Registry.h"
+#include "vertex/Tilemap.h"
+
+#include <glm/common.hpp>
 
 namespace vertex {
 
@@ -71,6 +74,44 @@ bool resolveCollision(Registry& registry, Entity a, Entity b) {
     knockBack(registry, a, direction);
     knockBack(registry, b, -direction);
     return true;
+}
+
+void separate(Registry& registry, Entity a, Entity b, const Tilemap& map) {
+    Transform* transformA = registry.get<Transform>(a);
+    Transform* transformB = registry.get<Transform>(b);
+    const std::optional<Aabb> boxA = colliderBox(registry, a);
+    const std::optional<Aabb> boxB = colliderBox(registry, b);
+    if (transformA == nullptr || transformB == nullptr || !boxA || !boxB) {
+        return;
+    }
+
+    const glm::vec2 centerDelta =
+        (boxB->position + boxB->size * 0.5f) - (boxA->position + boxA->size * 0.5f);
+    const glm::vec2 overlap = (boxA->size + boxB->size) * 0.5f - glm::abs(centerDelta);
+    if (overlap.x <= 0.0f || overlap.y <= 0.0f) {
+        return;
+    }
+
+    glm::vec2 push{0.0f};
+    if (overlap.x < overlap.y) {
+        push.x = centerDelta.x < 0.0f ? -overlap.x : overlap.x;
+    } else {
+        push.y = centerDelta.y < 0.0f ? -overlap.y : overlap.y;
+    }
+
+    const bool aBlocked = map.overlapsSolid(boxA->position - push * 0.5f, boxA->size);
+    const bool bBlocked = map.overlapsSolid(boxB->position + push * 0.5f, boxB->size);
+    if (aBlocked && bBlocked) {
+        return;
+    }
+    if (aBlocked) {
+        transformB->position += push;
+    } else if (bBlocked) {
+        transformA->position -= push;
+    } else {
+        transformA->position -= push * 0.5f;
+        transformB->position += push * 0.5f;
+    }
 }
 
 bool isKnockedBack(const Registry& registry, Entity entity) {

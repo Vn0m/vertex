@@ -1,5 +1,7 @@
 #pragma once
 
+#include <cstdint>
+
 #include <glm/glm.hpp>
 
 namespace vertex {
@@ -34,6 +36,9 @@ struct Animation {
 struct Collider {
     glm::vec2 offset{0.0f};
     glm::vec2 size{0.0f};
+    std::uint32_t layer{1};
+    std::uint32_t mask{0xFFFFFFFFu};
+    bool trigger{false};
 };
 
 struct Knockback {

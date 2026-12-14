@@ -10,6 +10,7 @@ namespace vertex {
 class Tilemap;
 
 bool intersects(const Aabb& a, const Aabb& b);
+bool canCollide(const Collider& a, const Collider& b);
 glm::vec2 pushDirection(const Aabb& from, const Aabb& other);
 void startKnockback(Knockback& knockback, glm::vec2& velocity,
                     const glm::vec2& direction);
