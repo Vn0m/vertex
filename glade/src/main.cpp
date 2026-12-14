@@ -29,6 +29,7 @@
 #include "EnemySpawner.h"
 #include "KeyPress.h"
 #include "PlayerInput.h"
+#include "WorldAudio.h"
 
 namespace {
 
@@ -63,6 +64,8 @@ int main() {
         assets.loadTexture("slime", gameAsset("sprites/monsters/slime.png"));
     vertex::Texture* spiderSheet =
         assets.loadTexture("spider", gameAsset("sprites/monsters/spider_red.png"));
+    vertex::Texture* turretSheet =
+        assets.loadTexture("turret", gameAsset("sprites/characters/demon_red.png"));
     vertex::Texture* fireSheet =
         assets.loadTexture("fire", gameAsset("sprites/particles/fire.png"));
     vertex::Texture* fontSheet =
@@ -70,7 +73,7 @@ int main() {
     vertex::Texture* heartSheet = assets.loadTexture("hearts", gameAsset("ui/heart.png"));
 
     if (!whiteSquare || !tileset || !playerSheet || !slimeSheet || !spiderSheet ||
-        !fireSheet || !fontSheet || !heartSheet) {
+        !turretSheet || !fireSheet || !fontSheet || !heartSheet) {
         return 1;
     }
     const vertex::BitmapFont font{fontSheet, {8, 8}, 15, ' ', 2};
@@ -144,7 +147,7 @@ int main() {
     registry.add(player, Player{});
     registry.add(player, Facing{});
     registry.add(player, AttackPose{});
-    registry.add(player, Hurtbox{{0.0f, 0.0f}, {16.0f, 16.0f}, kTeamPlayer});
+    registry.add(player, Hurtbox{{0.0f, 0.0f}, {16.0f, 16.0f}, kTeamPlayer, 1.0f});
     registry.add(player, Health{100, 100});
 
     MeleeAttack sword;
@@ -161,19 +164,41 @@ int main() {
     fireball.duration = 1.2f;
     fireball.team = kTeamPlayer;
     registry.add(player, fireball);
+
     registry.add(slime, EnemyAI{});
 
     EnemyAI leftWalker;
     leftWalker.patrolDir = -1.0f;
     registry.add(spider, leftWalker);
 
+    ProjectileAttack enemyFireball = fireball;
+    enemyFireball.speed = 140.0f;
+    enemyFireball.duration = 1.8f;
+    enemyFireball.cooldown = 1.5f;
+    enemyFireball.team = kTeamEnemy;
+    enemyFireball.damage = 10;
+    enemyFireball.tint = {1.0f, 0.45f, 0.35f, 1.0f};
+
+    const vertex::Entity snowTurret = registry.create();
+    registry.add(snowTurret, vertex::Transform{{117 * tileSize, 44 * tileSize}});
+    registry.add(snowTurret,
+                 vertex::Collider{{3.0f, 10.0f}, {10.0f, 6.0f}, layer::Enemy, enemyMask});
+    registry.add(snowTurret, vertex::Sprite{turretSheet, {}, {16.0f, 16.0f}});
+    registry.add(snowTurret, vertex::Animation{{16, 16}, 0, 0, 4});
+    registry.add(snowTurret, Facing{});
+    registry.add(snowTurret, Hurtbox{{0.0f, 0.0f}, {16.0f, 16.0f}, kTeamEnemy});
+    registry.add(snowTurret, Health{5, 5});
+    registry.add(snowTurret, TurretAI{});
+    registry.add(snowTurret, enemyFireball);
+
     Collisions collisions;
     DebugOverlay overlay;
     double lastTime = window.time();
 
     vertex::Audio audio;
+    WorldAudio worldAudio;
     if (audio.init()) {
-        audio.loadSound("hit", std::string(GLADE_ASSET_DIR) + "/audio/small_hit.wav");
+        worldAudio.init(audio, GLADE_ASSET_DIR);
     }
 
     EnemySpawner spawner{*level, registry.get<vertex::Transform>(player)->position};
@@ -188,7 +213,6 @@ int main() {
     KeyPress broadPhaseKey{vertex::Key::F6};
     GameOverScreen gameOverScreen;
     bool gameOver = false;
-    const float soundDelay = 0.15f;  // 150 ms
 
     auto respawn = [&]() {
         Health* health = registry.get<Health>(player);
@@ -223,33 +247,44 @@ int main() {
             const PlayerActions actions =
                 playerInput(registry, window, walkSpeed, runSpeed);
             if (actions.melee) {
-                if (const std::optional<glm::vec2> swingPos =
+                if (const std::optional<vertex::Aabb> swingBox =
                         meleeAttack(registry, player)) {
-                    swingTrail.burst(*swingPos, {0.0f, 0.0f}, 8);
+                    swingTrail.burst(swingBox->position + swingBox->size * 0.5f,
+                                     {0.0f, 0.0f}, 8);
                     startAttackPose(registry, player);
+                    worldAudio.onWorldHit(audio, *level, *swingBox);
                 }
             }
-            if (actions.ranged) {
-                projectileAttack(registry, player);
+            if (actions.ranged && projectileAttack(registry, player)) {
+                worldAudio.onFireballCast(audio);
             }
             updateEnemies(registry, *level, player, dt);
+            if (updateTurrets(registry, player)) {
+                worldAudio.onFireballCast(audio);
+            }
             faceMovement(registry);
 
             if (collisions.update(registry, *level)) {
-                audio.playDelay("hit", soundDelay);
+                worldAudio.onPlayerHit(audio);
             }
 
-            const std::vector<HitEvent> hits = updateCombat(registry, *level, dt);
-            if (!hits.empty()) {
-                audio.playDelay("hit", soundDelay);
-                for (const HitEvent& hit : hits) {
-                    hitSparks.burst(hit.position, {0.0f, 0.0f}, 12);
+            const CombatEvents combat = updateCombat(registry, *level, dt);
+            for (const HitEvent& hit : combat.entityHits) {
+                if (hit.target == player) {
+                    worldAudio.onPlayerHit(audio);
+                } else {
+                    worldAudio.onEnemyHit(audio);
                 }
+                hitSparks.burst(hit.position, {0.0f, 0.0f}, 12);
+            }
+            for (const vertex::Aabb& wallHit : combat.wallHits) {
+                worldAudio.onWorldHit(audio, *level, wallHit);
             }
 
             vertex::updatePhysics(registry, dt, *level);
             vertex::updateAnimations(registry, dt);
             updateAttackPoses(registry, dt);
+            worldAudio.update(audio, registry, *level, player, actions.running, dt);
 
             registry.each<vertex::Sprite, vertex::Knockback>(
                 [&](vertex::Entity entity, vertex::Sprite& sprite,

@@ -9,6 +9,7 @@ add_executable(glade
     src/EnemySpawner.cpp
     src/AttackPose.cpp
     src/Hud.cpp
+    src/WorldAudio.cpp
 )
 
 target_link_libraries(glade PRIVATE vertex)

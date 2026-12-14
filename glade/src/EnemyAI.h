@@ -11,3 +11,6 @@ class Tilemap;
 // target is the player for now but could be set to any entity
 void updateEnemies(vertex::Registry& registry, const vertex::Tilemap& map,
                    vertex::Entity target, float deltaTime);
+
+// updates stationary ranged enemies; returns true if any fired this frame
+bool updateTurrets(vertex::Registry& registry, vertex::Entity target);
