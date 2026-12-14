@@ -38,6 +38,12 @@ struct EnemyAI {
     float stuckTimer{0.0f};
 };
 
+struct AttackPose {
+    int row{4};
+    float duration{0.25f};
+    float timer{0.0f};
+};
+
 struct Facing {
     glm::vec2 direction{0.0f, 1.0f};
 };

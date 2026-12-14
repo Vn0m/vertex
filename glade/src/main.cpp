@@ -17,6 +17,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "AttackPose.h"
 #include "Collisions.h"
 #include "CombatSystem.h"
 #include "DebugOverlay.h"
@@ -135,6 +136,7 @@ int main() {
 
     registry.add(player, Player{});
     registry.add(player, Facing{});
+    registry.add(player, AttackPose{});
     registry.add(player, Hurtbox{{0.0f, 0.0f}, {16.0f, 16.0f}, kTeamPlayer});
     registry.add(player, Health{5, 5});
 
@@ -199,6 +201,7 @@ int main() {
         if (actions.melee) {
             if (const std::optional<glm::vec2> swingPos = meleeAttack(registry, player)) {
                 swingTrail.burst(*swingPos, {0.0f, 0.0f}, 8);
+                startAttackPose(registry, player);
             }
         }
         if (actions.ranged) {
@@ -221,6 +224,7 @@ int main() {
 
         vertex::updatePhysics(registry, dt, *level);
         vertex::updateAnimations(registry, dt);
+        updateAttackPoses(registry, dt);
 
         registry.each<vertex::Sprite, vertex::Knockback>(
             [&](vertex::Entity entity, vertex::Sprite& sprite,
