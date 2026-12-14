@@ -25,7 +25,7 @@
 #include "Layers.h"
 #include "GameComponents.h"
 #include "PlayerInput.h"
-
+#include "EnemySpawner.h"
 namespace {
 
 std::string gameAsset(const std::string& relativePath) {
@@ -165,6 +165,10 @@ int main() {
         audio.loadSound("hit", std::string(GLADE_ASSET_DIR) + "/audio/small_hit.wav");
     }
 
+    EnemySpawner spawner{*level, registry.get<vertex::Transform>(player)->position};
+    spawner.track(registry, slime, 5);
+    spawner.track(registry, spider, 3);
+    spawner.respawnDelay = 2.0f;
     const float soundDelay = 0.15f;  // 150 ms
 
     while (!window.shouldClose()) {
@@ -233,6 +237,8 @@ int main() {
 
         const vertex::Rect view{camera.position - camera.halfExtent(),
                                 camera.halfExtent() * 2.0f};
+
+        spawner.update(registry, dt, view);
 
         renderer.clear({0.10f, 0.11f, 0.15f, 1.0f});
         renderer.begin(camera);

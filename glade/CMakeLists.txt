@@ -6,6 +6,7 @@ add_executable(glade
     src/Collisions.cpp
     src/CombatSystem.cpp
     src/DebugOverlay.cpp
+    src/EnemySpawner.cpp
 )
 
 target_link_libraries(glade PRIVATE vertex)

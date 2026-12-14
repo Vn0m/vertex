@@ -14,7 +14,7 @@ struct Player {
 
 struct Projectile {};
 
-enum class AIState { Patrol, Chase };
+enum class AIState { Patrol, Chase, Return };
 
 struct EnemyAI {
     AIState state{AIState::Patrol};
@@ -24,8 +24,18 @@ struct EnemyAI {
 
     float patrolSpeed{20.0f};
     float chaseSpeed{45.0f};
+    float returnSpeed{35.0f};
     float chaseStartDist{80.0f};  // start chasing inside this distance
     float chaseStopDist{120.0f};  // give up beyond this distance
+
+    glm::vec2 home{0.0f};
+    bool homeSet{false};
+    // the enemy patrols from home.x - patrolRadius to home.x + patrolRadius
+    float patrolRadius{48.0f};
+
+    // used by Return to notice when a wall keeps it from getting home
+    float closestToHome{0.0f};
+    float stuckTimer{0.0f};
 };
 
 struct Facing {
