@@ -11,4 +11,4 @@ struct PlayerActions {
 };
 
 PlayerActions playerInput(vertex::Registry& registry, vertex::Window& window,
-                          float speed);
+                          float walkSpeed, float runSpeed);

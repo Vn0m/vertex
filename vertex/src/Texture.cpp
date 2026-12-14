@@ -79,4 +79,11 @@ void Texture::release() {
 Texture::~Texture() {
     release();
 }
+
+glm::vec4 frameRect(const Texture& texture, glm::ivec2 frameSize, int column, int row) {
+    const Dimensions sheet = texture.getDimensions();
+    const float w = static_cast<float>(frameSize.x) / static_cast<float>(sheet.width);
+    const float h = static_cast<float>(frameSize.y) / static_cast<float>(sheet.height);
+    return {column * w, row * h, w, h};
+}
 }

@@ -31,4 +31,6 @@ private:
     unsigned int mTexture{0};
     Dimensions mDimensions{0};
 };
+
+glm::vec4 frameRect(const Texture& texture, glm::ivec2 frameSize, int column, int row);
 }

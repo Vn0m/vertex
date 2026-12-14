@@ -23,6 +23,10 @@ bool intersects(const Aabb& a, const Aabb& b) {
     return collisionX && collisionY;
 }
 
+bool canCollide(const Collider& a, const Collider& b) {
+    return (a.layer & b.mask) != 0 && (b.layer & a.mask) != 0;
+}
+
 glm::vec2 pushDirection(const Aabb& from, const Aabb& other) {
     const glm::vec2 centerFrom = from.position + (from.size * 0.5f);
     const glm::vec2 centerOther = other.position + (other.size * 0.5f);

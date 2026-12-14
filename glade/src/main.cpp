@@ -1,3 +1,4 @@
+#include <vertex/AnimationSystem.h>
 #include <vertex/Components.h>
 #include <vertex/Particle.h>
 #include <vertex/Registry.h>
@@ -5,7 +6,6 @@
 #include <vertex/Renderer.h>
 #include <vertex/Window.h>
 #include <vertex/PhysicsSystem.h>
-#include <vertex/QuadTreeCollision.h>
 #include <vertex/Tilemap.h>
 #include <vertex/AssetStore.h>
 #include <vertex/Audio.h>
@@ -16,8 +16,11 @@
 #include <algorithm>
 #include <cmath>
 
+#include "Collisions.h"
 #include "CombatSystem.h"
 #include "EnemyAI.h"
+#include "FaceMovement.h"
+#include "Layers.h"
 #include "GameComponents.h"
 #include "PlayerInput.h"
 
@@ -50,10 +53,15 @@ int main() {
         assets.loadTexture("glade", gameAsset("tileset/glade_tileset.png"));
     vertex::Texture* playerSheet =
         assets.loadTexture("player", gameAsset("sprites/characters/ninja_green.png"));
+    vertex::Texture* slimeSheet =
+        assets.loadTexture("slime", gameAsset("sprites/monsters/slime.png"));
+    vertex::Texture* spiderSheet =
+        assets.loadTexture("spider", gameAsset("sprites/monsters/spider_red.png"));
     vertex::Texture* fireSheet =
         assets.loadTexture("fire", gameAsset("sprites/particles/fire.png"));
 
-    if (!whiteSquare || !tileset || !playerSheet || !fireSheet) {
+    if (!whiteSquare || !tileset || !playerSheet || !slimeSheet || !spiderSheet ||
+        !fireSheet) {
         return 1;
     }
     const float canopyDepth = 0.5f;
@@ -93,26 +101,29 @@ int main() {
     vertex::ParticleEmitter hitSparks{sparks};
 
     vertex::Registry registry;
-    vertex::QuadTreeCollision collisions;
-    std::vector<vertex::Entity> bodies;
-    auto makeBody = [&](const glm::vec2& position, const glm::vec2& velocity) {
-        const glm::vec2 size{14.0f, 14.0f};
+    auto makeBody = [&](const glm::vec2& position, vertex::Texture* sheet,
+                        std::uint32_t layer, std::uint32_t mask) {
         const vertex::Entity entity = registry.create();
         registry.add(entity, vertex::Transform{position});
-        registry.add(entity, vertex::Collider{{0.0f, 0.0f}, size});
-        registry.add(entity, vertex::Velocity{velocity});
+        registry.add(entity, vertex::Collider{{3.0f, 10.0f}, {10.0f, 6.0f}, layer, mask});
+        registry.add(entity, vertex::Velocity{});
         registry.add(entity, vertex::Knockback{});
-        registry.add(entity, vertex::Sprite{whiteSquare, {0, 0, 1, 1}, size});
+        registry.add(entity, vertex::Sprite{sheet, {}, {16.0f, 16.0f}});
+        registry.add(entity, vertex::Animation{{16, 16}, 0, 0, 4});
         return entity;
     };
 
-    const vertex::Entity rectA = makeBody({76 * tileSize, 60 * tileSize}, {80.0f, 0.0f});
-    const vertex::Entity rectB = makeBody({88 * tileSize, 60 * tileSize}, {-30.0f, 0.0f});
-    for (const vertex::Entity rect : {rectA, rectB}) {
-        registry.add(rect, Hurtbox{{0.0f, 0.0f}, {14.0f, 14.0f}, kTeamEnemy});
-        registry.add(rect, Health{3, 3});
+    const std::uint32_t enemyMask = layer::Player | layer::Enemy;
+    const vertex::Entity slime =
+        makeBody({76 * tileSize, 60 * tileSize}, slimeSheet, layer::Enemy, enemyMask);
+    const vertex::Entity spider =
+        makeBody({88 * tileSize, 60 * tileSize}, spiderSheet, layer::Enemy, enemyMask);
+    for (const vertex::Entity enemy : {slime, spider}) {
+        registry.add(enemy, Hurtbox{{0.0f, 0.0f}, {16.0f, 16.0f}, kTeamEnemy});
+        registry.add(enemy, Health{3, 3});
     }
-    const vertex::Entity player = makeBody({80 * tileSize, 64 * tileSize}, {0.0f, 0.0f});
+    const vertex::Entity player = makeBody({80 * tileSize, 64 * tileSize}, playerSheet,
+                                           layer::Player, layer::Enemy);
 
     registry.add(player, Player{});
     registry.add(player, Facing{});
@@ -133,17 +144,13 @@ int main() {
     fireball.duration = 1.2f;
     fireball.team = kTeamPlayer;
     registry.add(player, fireball);
-    registry.add(rectA, EnemyAI{});
+    registry.add(slime, EnemyAI{});
 
     EnemyAI leftWalker;
-
     leftWalker.patrolDir = -1.0f;
-    registry.add(rectB, leftWalker);
-    *registry.get<vertex::Sprite>(player) = vertex::Sprite{
-        playerSheet, {0.0f, 0.0f, 16.0f / 64.0f, 16.0f / 112.0f}, {16.0f, 16.0f}};
-    *registry.get<vertex::Collider>(player) =
-        vertex::Collider{{3.0f, 10.0f}, {10.0f, 6.0f}};
+    registry.add(spider, leftWalker);
 
+    Collisions collisions;
     double lastTime = window.time();
 
     vertex::Audio audio;
@@ -157,11 +164,12 @@ int main() {
         window.pollEvents();
 
         const double now = window.time();
-        const float moveSpeed = 200.0f;
+        const float walkSpeed = 75.0f;
+        const float runSpeed = 120.0f;
         const float dt = std::min(static_cast<float>(now - lastTime), 0.05f);
         lastTime = now;
 
-        const PlayerActions actions = playerInput(registry, window, moveSpeed);
+        const PlayerActions actions = playerInput(registry, window, walkSpeed, runSpeed);
         if (actions.melee) {
             if (const std::optional<glm::vec2> swingPos = meleeAttack(registry, player)) {
                 swingTrail.burst(*swingPos, {0.0f, 0.0f}, 8);
@@ -171,15 +179,9 @@ int main() {
             projectileAttack(registry, player);
         }
         updateEnemies(registry, *level, player, dt);
-        bodies.clear();
-        registry.each<vertex::Transform, vertex::Collider>(
-            [&](vertex::Entity entity, vertex::Transform&, vertex::Collider&) {
-                bodies.push_back(entity);
-            });
+        faceMovement(registry);
 
-        const bool playerWasKnockedBack = vertex::isKnockedBack(registry, player);
-        collisions.resolve(registry, bodies);
-        if (!playerWasKnockedBack && vertex::isKnockedBack(registry, player)) {
+        if (collisions.update(registry, *level)) {
             audio.playDelay("hit", soundDelay);
         }
 
@@ -192,6 +194,7 @@ int main() {
         }
 
         vertex::updatePhysics(registry, dt, *level);
+        vertex::updateAnimations(registry, dt);
 
         registry.each<vertex::Sprite, vertex::Knockback>(
             [&](vertex::Entity entity, vertex::Sprite& sprite,
