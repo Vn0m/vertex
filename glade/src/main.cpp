@@ -119,11 +119,12 @@ int main() {
         window.pollEvents();
 
         const double now = window.time();
-        const float moveSpeed = 90.0f;
+        const float walkSpeed = 90.0f;
+        const float runSpeed = 150.0f;
         const float dt = std::min(static_cast<float>(now - lastTime), 0.05f);
         lastTime = now;
 
-        playerInput(registry, window, moveSpeed);
+        playerInput(registry, window, walkSpeed, runSpeed);
         updateEnemies(registry, *level, player, dt);
 
         bool hitA = vertex::resolveCollision(registry, player, rectA);
