@@ -1,5 +1,7 @@
 #pragma once
 
+#include <cmath>
+
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 
@@ -18,6 +20,11 @@ struct Camera {
         const glm::vec2 half = halfExtent();
         return glm::ortho(position.x - half.x, position.x + half.x, position.y + half.y,
                           position.y - half.y, -1.0f, 1.0f);
+    }
+
+    void follow(glm::vec2 target, float sharpness, float deltaTime) {
+        const float t = 1.0f - std::exp(-sharpness * deltaTime);
+        position += (target - position) * t;
     }
 
     void clampTo(glm::vec2 worldSize) {

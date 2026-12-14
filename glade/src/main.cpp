@@ -171,6 +171,9 @@ int main() {
     spawner.track(registry, slime, 5);
     spawner.track(registry, spider, 3);
     spawner.respawnDelay = 2.0f;
+    const float cameraSharpness = 8.0f;
+    camera.position = registry.get<vertex::Transform>(player)->position;
+
     KeyPress stressKey{vertex::Key::F5};
     KeyPress broadPhaseKey{vertex::Key::F6};
     const float soundDelay = 0.15f;  // 150 ms
@@ -241,7 +244,8 @@ int main() {
         camera.zoom = std::max(1.0f, std::round(framebuffer.height / 250.0f));
         if (const std::optional<vertex::Aabb> playerBox =
                 vertex::colliderBox(registry, player)) {
-            camera.position = playerBox->position + playerBox->size * 0.5f;
+            camera.follow(playerBox->position + playerBox->size * 0.5f, cameraSharpness,
+                          dt);
         }
         camera.clampTo(worldSize);
 
