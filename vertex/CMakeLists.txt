@@ -3,7 +3,6 @@ add_library(vertex STATIC
     src/Window.cpp
     src/Renderer.cpp
     src/RenderSystem.cpp
-    src/CombatSystem.cpp
     src/Particle.cpp
     src/Shader.cpp
     src/physics/Physics.cpp
@@ -38,7 +37,7 @@ else()
     target_compile_options(vertex PRIVATE -Wall -Wextra -Wpedantic)
 endif()
 
-foreach(_test SparseSet Registry Camera BroadPhase PhysicsSystem CombatSystem Audio)
+foreach(_test SparseSet Registry Camera BroadPhase PhysicsSystem Audio)
     set(_target vertex_${_test}Test)
 
     add_executable(${_target} tests/${_test}Test.cpp)

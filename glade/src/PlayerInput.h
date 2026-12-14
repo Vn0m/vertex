@@ -5,5 +5,10 @@ class Registry;
 class Window;
 }
 
-void playerInput(vertex::Registry& registry, vertex::Window& window, float speed);
-void playerAttack(vertex::Registry& registry, vertex::Window& window);
+struct PlayerActions {
+    bool melee{false};
+    bool ranged{false};
+};
+
+PlayerActions playerInput(vertex::Registry& registry, vertex::Window& window,
+                          float speed);

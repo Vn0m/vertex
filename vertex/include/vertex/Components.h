@@ -32,26 +32,4 @@ struct Knockback {
     bool active{false};
 };
 
-struct Hitbox {
-    glm::vec2 offset{0.0f};
-    glm::vec2 size{0.0f};
-    int damage{1};
-    int team{0};
-};
-
-struct Hurtbox {
-    glm::vec2 offset{0.0f};
-    glm::vec2 size{0.0f};
-    int team{0};
-};
-
-struct Health {
-    int current{1};
-    int max{1};
-};
-
-struct Lifetime {
-    float remaining{0.0f};
-};
-
 }

@@ -5,25 +5,28 @@
 #include <vertex/Renderer.h>
 #include <vertex/Window.h>
 #include <vertex/PhysicsSystem.h>
-#include <vertex/CombatSystem.h>
+#include <vertex/QuadTreeCollision.h>
 #include <vertex/Tilemap.h>
 #include <vertex/AssetStore.h>
 #include <vertex/Audio.h>
 #include <vertex/Texture.h>
-#include <iostream>
+#include <optional>
 #include <string>
 #include <vector>
 #include <algorithm>
 #include <cmath>
 
+#include "CombatSystem.h"
 #include "EnemyAI.h"
 #include "GameComponents.h"
 #include "PlayerInput.h"
 
 namespace {
+
 std::string gameAsset(const std::string& relativePath) {
     return std::string(GLADE_ASSET_DIR) + "/" + relativePath;
 }
+
 }
 int main() {
     vertex::Window window;
@@ -47,8 +50,10 @@ int main() {
         assets.loadTexture("glade", gameAsset("tileset/glade_tileset.png"));
     vertex::Texture* playerSheet =
         assets.loadTexture("player", gameAsset("sprites/characters/ninja_green.png"));
+    vertex::Texture* fireSheet =
+        assets.loadTexture("fire", gameAsset("sprites/particles/fire.png"));
 
-    if (!whiteSquare || !tileset || !playerSheet) {
+    if (!whiteSquare || !tileset || !playerSheet || !fireSheet) {
         return 1;
     }
     const float canopyDepth = 0.5f;
@@ -70,7 +75,6 @@ int main() {
     vertex::EmitterSettings swing;
     swing.maxParticles = 60;
     swing.size = 5.0f;
-    swing.spawnInterval = 0.015f;
     swing.lifetime = 0.2f;
     swing.jitter = 5.0f;
     swing.spread = 10.0f;
@@ -87,9 +91,10 @@ int main() {
     sparks.spin = 8.0f;
     sparks.minBrightness = 0.6f;
     vertex::ParticleEmitter hitSparks{sparks};
-    std::vector<vertex::HitEvent> hitEvents;
 
     vertex::Registry registry;
+    vertex::QuadTreeCollision collisions;
+    std::vector<vertex::Entity> bodies;
     auto makeBody = [&](const glm::vec2& position, const glm::vec2& velocity) {
         const glm::vec2 size{14.0f, 14.0f};
         const vertex::Entity entity = registry.create();
@@ -104,15 +109,30 @@ int main() {
     const vertex::Entity rectA = makeBody({76 * tileSize, 60 * tileSize}, {80.0f, 0.0f});
     const vertex::Entity rectB = makeBody({88 * tileSize, 60 * tileSize}, {-30.0f, 0.0f});
     for (const vertex::Entity rect : {rectA, rectB}) {
-        registry.add(rect, vertex::Hurtbox{{0.0f, 0.0f}, {14.0f, 14.0f}, kTeamEnemy});
-        registry.add(rect, vertex::Health{3, 3});
+        registry.add(rect, Hurtbox{{0.0f, 0.0f}, {14.0f, 14.0f}, kTeamEnemy});
+        registry.add(rect, Health{3, 3});
     }
     const vertex::Entity player = makeBody({80 * tileSize, 64 * tileSize}, {0.0f, 0.0f});
 
     registry.add(player, Player{});
     registry.add(player, Facing{});
-    registry.add(player, vertex::Hurtbox{{0.0f, 0.0f}, {16.0f, 16.0f}, kTeamPlayer});
-    registry.add(player, vertex::Health{5, 5});
+    registry.add(player, Hurtbox{{0.0f, 0.0f}, {16.0f, 16.0f}, kTeamPlayer});
+    registry.add(player, Health{5, 5});
+
+    MeleeAttack sword;
+    sword.team = kTeamPlayer;
+    registry.add(player, sword);
+
+    ProjectileAttack fireball;
+    fireball.texture = fireSheet;
+    fireball.uvRect = {24.0f / 96.0f, 0.0f, 8.0f / 96.0f, 1.0f};
+    fireball.spriteSize = {8.0f, 12.0f};
+    fireball.hitboxOffset = {0.0f, 2.0f};
+    fireball.hitboxSize = {8.0f, 8.0f};
+    fireball.speed = 240.0f;
+    fireball.duration = 1.2f;
+    fireball.team = kTeamPlayer;
+    registry.add(player, fireball);
     registry.add(rectA, EnemyAI{});
 
     EnemyAI leftWalker;
@@ -141,29 +161,35 @@ int main() {
         const float dt = std::min(static_cast<float>(now - lastTime), 0.05f);
         lastTime = now;
 
-        playerInput(registry, window, moveSpeed);
-        playerAttack(registry, window);
+        const PlayerActions actions = playerInput(registry, window, moveSpeed);
+        if (actions.melee) {
+            if (const std::optional<glm::vec2> swingPos = meleeAttack(registry, player)) {
+                swingTrail.burst(*swingPos, {0.0f, 0.0f}, 8);
+            }
+        }
+        if (actions.ranged) {
+            projectileAttack(registry, player);
+        }
         updateEnemies(registry, *level, player, dt);
-        // check for collision
-        if (vertex::resolveCollision(registry, rectA, rectB))
-            std::cout << "Basic Collision detected" << std::endl;
+        bodies.clear();
+        registry.each<vertex::Transform, vertex::Collider>(
+            [&](vertex::Entity entity, vertex::Transform&, vertex::Collider&) {
+                bodies.push_back(entity);
+            });
 
-        bool hitA = vertex::resolveCollision(registry, player, rectA);
-        bool hitB = vertex::resolveCollision(registry, player, rectB);
-
-        if (hitA || hitB) {
-            std::cout << "Player Collision detected" << std::endl;
+        const bool playerWasKnockedBack = vertex::isKnockedBack(registry, player);
+        collisions.resolve(registry, bodies);
+        if (!playerWasKnockedBack && vertex::isKnockedBack(registry, player)) {
             audio.playDelay("hit", soundDelay);
         }
 
-        hitEvents.clear();
-        if (vertex::resolveHits(registry, &hitEvents) > 0) {
+        const std::vector<HitEvent> hits = updateCombat(registry, *level, dt);
+        if (!hits.empty()) {
             audio.playDelay("hit", soundDelay);
+            for (const HitEvent& hit : hits) {
+                hitSparks.burst(hit.position, {0.0f, 0.0f}, 12);
+            }
         }
-        for (const vertex::HitEvent& hit : hitEvents) {
-            hitSparks.burst(hit.position, {0.0f, 0.0f}, 12);
-        }
-        vertex::updateLifetimes(registry, dt);
 
         vertex::updatePhysics(registry, dt, *level);
 
@@ -180,26 +206,17 @@ int main() {
                 }
             });
 
-        const vertex::Aabb playerBox = *vertex::colliderBox(registry, player);
-        const glm::vec2 playerCenter = playerBox.position + playerBox.size / 2.0f;
-
-        glm::vec2 swingCenter{0.0f};
-        bool swinging = false;
-        registry.each<vertex::Hitbox, vertex::Transform>(
-            [&](vertex::Entity, vertex::Hitbox& hitbox, vertex::Transform& transform) {
-                if (hitbox.team == kTeamPlayer) {
-                    swingCenter = transform.position + hitbox.offset + hitbox.size * 0.5f;
-                    swinging = true;
-                }
-            });
-        swingTrail.update(dt, swingCenter, {0.0f, 0.0f}, swinging);
+        swingTrail.update(dt, {0.0f, 0.0f}, {0.0f, 0.0f}, false);
         hitSparks.update(dt, {0.0f, 0.0f}, {0.0f, 0.0f}, false);
 
         const vertex::Dimensions framebuffer = window.framebufferSize();
         renderer.setViewport(framebuffer.width, framebuffer.height);
         camera.viewportSize = {framebuffer.width, framebuffer.height};
         camera.zoom = std::max(1.0f, std::round(framebuffer.height / 250.0f));
-        camera.position = playerCenter;
+        if (const std::optional<vertex::Aabb> playerBox =
+                vertex::colliderBox(registry, player)) {
+            camera.position = playerBox->position + playerBox->size * 0.5f;
+        }
         camera.clampTo(worldSize);
 
         const vertex::Rect view{camera.position - camera.halfExtent(),

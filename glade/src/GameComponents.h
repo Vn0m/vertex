@@ -1,8 +1,15 @@
 #pragma once
 
 #include <glm/vec2.hpp>
+#include <glm/vec4.hpp>
+
+namespace vertex {
+class Texture;
+}
 
 struct Player {};
+
+struct Projectile {};
 
 enum class AIState { Patrol, Chase };
 
@@ -20,6 +27,53 @@ struct EnemyAI {
 
 struct Facing {
     glm::vec2 direction{0.0f, 1.0f};
+};
+
+struct MeleeAttack {
+    glm::vec2 size{14.0f, 14.0f};
+    float reach{12.0f};
+    float duration{0.15f};
+    float cooldown{1.0f};
+    float cooldownTimer{0.0f};
+    int damage{1};
+    int team{0};
+};
+
+struct ProjectileAttack {
+    vertex::Texture* texture{nullptr};
+    glm::vec4 uvRect{0.0f, 0.0f, 1.0f, 1.0f};
+    glm::vec2 spriteSize{8.0f, 8.0f};
+    glm::vec2 hitboxOffset{0.0f};
+    glm::vec2 hitboxSize{8.0f, 8.0f};
+    float speed{200.0f};
+    float spawnOffset{8.0f};
+    float duration{1.0f};
+    float cooldown{2.0f};
+    float cooldownTimer{0.0f};
+    int damage{1};
+    int team{0};
+    bool destroyOnHit{true};
+};
+
+struct Hitbox {
+    glm::vec2 offset{0.0f};
+    glm::vec2 size{0.0f};
+    int damage{1};
+    int team{0};
+    float remaining{0.0f};
+    bool destroyOnHit{false};
+};
+
+struct Hurtbox {
+    glm::vec2 offset{0.0f};
+    glm::vec2 size{0.0f};
+    int team{0};
+    float invulnerableTimer{0.0f};
+};
+
+struct Health {
+    int current{1};
+    int max{1};
 };
 
 constexpr int kTeamPlayer = 1;
