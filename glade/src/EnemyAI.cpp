@@ -15,13 +15,8 @@
 
 namespace {
 
-// how far an enemy may drift from its patrol line (by being pushed or knocked
-// back) before it walks back. Larger than kArriveDistance so an enemy that has
-// just arrived is never immediately sent home again.
 constexpr float kLeaveAreaTolerance = 4.0f;
-// how close to home counts as being home; closer than one step also counts
 constexpr float kArriveDistance = 1.0f;
-// a Return that gets no closer to home for this long is blocked by a wall
 constexpr float kStuckTime = 1.5f;
 
 void changeState(EnemyAI& ai, AIState next) {
