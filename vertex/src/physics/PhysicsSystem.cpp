@@ -114,6 +114,17 @@ void separate(Registry& registry, Entity a, Entity b, const Tilemap& map) {
     }
 }
 
+void separateSolids(Registry& registry, const std::vector<Contact>& contacts,
+                    const Tilemap& map) {
+    for (const Contact& contact : contacts) {
+        const Collider* a = registry.get<Collider>(contact.a);
+        const Collider* b = registry.get<Collider>(contact.b);
+        if (a != nullptr && b != nullptr && !a->trigger && !b->trigger) {
+            separate(registry, contact.a, contact.b, map);
+        }
+    }
+}
+
 bool isKnockedBack(const Registry& registry, Entity entity) {
     const Knockback* knockback = registry.get<Knockback>(entity);
     return knockback != nullptr && knockback->active;

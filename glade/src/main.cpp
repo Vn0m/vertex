@@ -14,8 +14,10 @@
 #include <algorithm>
 #include <cmath>
 
+#include "Collisions.h"
 #include "EnemyAI.h"
 #include "FaceMovement.h"
+#include "Layers.h"
 #include "GameComponents.h"
 #include "PlayerInput.h"
 
@@ -80,10 +82,11 @@ int main() {
     vertex::ParticleEmitter petalTrail{petals};
 
     vertex::Registry registry;
-    auto makeBody = [&](const glm::vec2& position, vertex::Texture* sheet) {
+    auto makeBody = [&](const glm::vec2& position, vertex::Texture* sheet,
+                        std::uint32_t layer, std::uint32_t mask) {
         const vertex::Entity entity = registry.create();
         registry.add(entity, vertex::Transform{position});
-        registry.add(entity, vertex::Collider{{3.0f, 10.0f}, {10.0f, 6.0f}});
+        registry.add(entity, vertex::Collider{{3.0f, 10.0f}, {10.0f, 6.0f}, layer, mask});
         registry.add(entity, vertex::Velocity{});
         registry.add(entity, vertex::Knockback{});
         registry.add(entity, vertex::Sprite{sheet, {}, {16.0f, 16.0f}});
@@ -91,9 +94,13 @@ int main() {
         return entity;
     };
 
-    const vertex::Entity slime = makeBody({76 * tileSize, 60 * tileSize}, slimeSheet);
-    const vertex::Entity spider = makeBody({88 * tileSize, 60 * tileSize}, spiderSheet);
-    const vertex::Entity player = makeBody({80 * tileSize, 64 * tileSize}, playerSheet);
+    const std::uint32_t enemyMask = layer::Player | layer::Enemy;
+    const vertex::Entity slime =
+        makeBody({76 * tileSize, 60 * tileSize}, slimeSheet, layer::Enemy, enemyMask);
+    const vertex::Entity spider =
+        makeBody({88 * tileSize, 60 * tileSize}, spiderSheet, layer::Enemy, enemyMask);
+    const vertex::Entity player = makeBody({80 * tileSize, 64 * tileSize}, playerSheet,
+                                           layer::Player, layer::Enemy);
 
     registry.add(player, Player{});
     registry.add(slime, EnemyAI{});
@@ -102,6 +109,7 @@ int main() {
     leftWalker.patrolDir = -1.0f;
     registry.add(spider, leftWalker);
 
+    Collisions collisions;
     double lastTime = window.time();
 
     vertex::Audio audio;
@@ -124,10 +132,7 @@ int main() {
         updateEnemies(registry, *level, player, dt);
         faceMovement(registry);
 
-        const bool hitSlime = vertex::resolveCollision(registry, player, slime);
-        const bool hitSpider = vertex::resolveCollision(registry, player, spider);
-
-        if (hitSlime || hitSpider) {
+        if (collisions.update(registry, *level)) {
             audio.playDelay("hit", soundDelay);
         }
 
