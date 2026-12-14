@@ -61,13 +61,15 @@ int main() {
         assets.loadTexture("slime", gameAsset("sprites/monsters/slime.png"));
     vertex::Texture* spiderSheet =
         assets.loadTexture("spider", gameAsset("sprites/monsters/spider_red.png"));
+    vertex::Texture* turretSheet =
+        assets.loadTexture("turret", gameAsset("sprites/characters/demon_red.png"));
     vertex::Texture* fireSheet =
         assets.loadTexture("fire", gameAsset("sprites/particles/fire.png"));
     vertex::Texture* fontSheet =
         assets.loadTexture("font", gameAsset("fonts/font8x8.png"));
 
     if (!whiteSquare || !tileset || !playerSheet || !slimeSheet || !spiderSheet ||
-        !fireSheet || !fontSheet) {
+        !turretSheet || !fireSheet || !fontSheet) {
         return 1;
     }
     const vertex::BitmapFont font{fontSheet, {8, 8}, 15, ' ', 2};
@@ -158,6 +160,25 @@ int main() {
     leftWalker.patrolDir = -1.0f;
     registry.add(spider, leftWalker);
 
+    ProjectileAttack enemyFireball = fireball;
+    enemyFireball.speed = 140.0f;
+    enemyFireball.duration = 1.8f;
+    enemyFireball.cooldown = 1.5f;
+    enemyFireball.team = kTeamEnemy;
+    enemyFireball.tint = {1.0f, 0.45f, 0.35f, 1.0f};
+
+    const vertex::Entity snowTurret = registry.create();
+    registry.add(snowTurret, vertex::Transform{{117 * tileSize, 44 * tileSize}});
+    registry.add(snowTurret,
+                 vertex::Collider{{3.0f, 10.0f}, {10.0f, 6.0f}, layer::Enemy, enemyMask});
+    registry.add(snowTurret, vertex::Sprite{turretSheet, {}, {16.0f, 16.0f}});
+    registry.add(snowTurret, vertex::Animation{{16, 16}, 0, 0, 4});
+    registry.add(snowTurret, Facing{});
+    registry.add(snowTurret, Hurtbox{{0.0f, 0.0f}, {16.0f, 16.0f}, kTeamEnemy});
+    registry.add(snowTurret, Health{5, 5});
+    registry.add(snowTurret, TurretAI{});
+    registry.add(snowTurret, enemyFireball);
+
     Collisions collisions;
     DebugOverlay overlay;
     double lastTime = window.time();
@@ -197,6 +218,9 @@ int main() {
             worldAudio.onFireballCast(audio);
         }
         updateEnemies(registry, *level, player, dt);
+        if (updateTurrets(registry, player)) {
+            worldAudio.onFireballCast(audio);
+        }
         faceMovement(registry);
 
         if (collisions.update(registry, *level)) {

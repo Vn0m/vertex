@@ -38,6 +38,13 @@ struct EnemyAI {
     float stuckTimer{0.0f};
 };
 
+struct TurretAI {
+    glm::vec2 anchor{0.0f};
+    bool anchorSet{false};
+    float attackRange{220.0f};
+    float burstChance{0.20f};
+};
+
 struct Facing {
     glm::vec2 direction{0.0f, 1.0f};
 };
@@ -66,6 +73,7 @@ struct ProjectileAttack {
     int damage{1};
     int team{0};
     bool destroyOnHit{true};
+    glm::vec4 tint{1.0f};
 };
 
 struct Hitbox {

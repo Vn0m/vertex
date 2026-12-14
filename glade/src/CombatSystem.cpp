@@ -1,6 +1,7 @@
 #include "CombatSystem.h"
 
 #include <algorithm>
+#include <array>
 #include <vector>
 
 #include <vertex/Components.h>
@@ -124,6 +125,20 @@ void expireHitboxes(vertex::Registry& registry, float deltaTime,
     });
 }
 
+void spawnProjectile(vertex::Registry& registry, const ProjectileAttack& attack,
+                     glm::vec2 center, glm::vec2 direction) {
+    const glm::vec2 origin =
+        center + direction * attack.spawnOffset - attack.spriteSize * 0.5f;
+    const vertex::Entity entity = registry.create();
+    registry.add(entity, vertex::Transform{origin});
+    registry.add(entity, vertex::Velocity{direction * attack.speed});
+    registry.add(entity, vertex::Sprite{attack.texture, attack.uvRect, attack.spriteSize,
+                                        attack.tint});
+    registry.add(entity, Hitbox{attack.hitboxOffset, attack.hitboxSize, attack.damage,
+                                attack.team, attack.duration, attack.destroyOnHit});
+    registry.add(entity, Projectile{});
+}
+
 }
 
 std::optional<vertex::Aabb> meleeAttack(vertex::Registry& registry,
@@ -156,16 +171,34 @@ bool projectileAttack(vertex::Registry& registry, vertex::Entity owner) {
         return false;
     }
 
-    const glm::vec2 origin =
-        aim->center + aim->direction * attack->spawnOffset - attack->spriteSize * 0.5f;
-    const vertex::Entity entity = registry.create();
-    registry.add(entity, vertex::Transform{origin});
-    registry.add(entity, vertex::Velocity{aim->direction * attack->speed});
-    registry.add(entity,
-                 vertex::Sprite{attack->texture, attack->uvRect, attack->spriteSize});
-    registry.add(entity, Hitbox{attack->hitboxOffset, attack->hitboxSize, attack->damage,
-                                attack->team, attack->duration, attack->destroyOnHit});
-    registry.add(entity, Projectile{});
+    spawnProjectile(registry, *attack, aim->center, aim->direction);
+    attack->cooldownTimer = attack->cooldown;
+    return true;
+}
+
+bool radialProjectileAttack(vertex::Registry& registry, vertex::Entity owner) {
+    ProjectileAttack* attack = registry.get<ProjectileAttack>(owner);
+    if (attack == nullptr || attack->cooldownTimer > 0.0f) {
+        return false;
+    }
+    const std::optional<OwnerAim> aim = ownerAim(registry, owner);
+    if (!aim) {
+        return false;
+    }
+
+    constexpr float kDiag = 0.70710678f;
+    constexpr std::array<glm::vec2, 8> kDirections = {{{1.0f, 0.0f},
+                                                       {-1.0f, 0.0f},
+                                                       {0.0f, 1.0f},
+                                                       {0.0f, -1.0f},
+                                                       {kDiag, kDiag},
+                                                       {kDiag, -kDiag},
+                                                       {-kDiag, kDiag},
+                                                       {-kDiag, -kDiag}}};
+
+    for (const glm::vec2& direction : kDirections) {
+        spawnProjectile(registry, *attack, aim->center, direction);
+    }
     attack->cooldownTimer = attack->cooldown;
     return true;
 }

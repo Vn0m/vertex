@@ -24,5 +24,6 @@ struct CombatEvents {
 
 std::optional<vertex::Aabb> meleeAttack(vertex::Registry& registry, vertex::Entity owner);
 bool projectileAttack(vertex::Registry& registry, vertex::Entity owner);
+bool radialProjectileAttack(vertex::Registry& registry, vertex::Entity owner);
 CombatEvents updateCombat(vertex::Registry& registry, const vertex::Tilemap& map,
                           float deltaTime);

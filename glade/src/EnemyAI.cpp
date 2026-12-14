@@ -10,7 +10,9 @@
 #include <algorithm>
 #include <cmath>
 #include <optional>
+#include <random>
 
+#include "CombatSystem.h"
 #include "GameComponents.h"
 
 namespace {
@@ -53,6 +55,13 @@ bool atPatrolEnd(const EnemyAI& ai, const glm::vec2& center) {
         return center.x >= ai.home.x + ai.patrolRadius;
     }
     return center.x <= ai.home.x - ai.patrolRadius;
+}
+
+int facingColumn(glm::vec2 dir) {
+    if (std::abs(dir.x) >= std::abs(dir.y)) {
+        return dir.x < 0.0f ? 2 : 3;
+    }
+    return dir.y < 0.0f ? 1 : 0;
 }
 
 }
@@ -153,4 +162,63 @@ void updateEnemies(vertex::Registry& registry, const vertex::Tilemap& map,
                 }
             }
         });
+}
+
+bool updateTurrets(vertex::Registry& registry, vertex::Entity target) {
+    static std::mt19937 rng{std::random_device{}()};
+    std::uniform_real_distribution<float> roll(0.0f, 1.0f);
+
+    const std::optional<vertex::Aabb> targetBox = vertex::colliderBox(registry, target);
+    bool fired = false;
+
+    registry.each<TurretAI, ProjectileAttack, vertex::Transform>(
+        [&](vertex::Entity entity, TurretAI& turret, ProjectileAttack& attack,
+            vertex::Transform& transform) {
+            if (!turret.anchorSet) {
+                turret.anchor = transform.position;
+                turret.anchorSet = true;
+            } else {
+                transform.position = turret.anchor;
+            }
+
+            vertex::Animation* anim = registry.get<vertex::Animation>(entity);
+            if (!targetBox) {
+                if (anim != nullptr) {
+                    anim->playing = false;
+                }
+                return;
+            }
+
+            glm::vec2 center = transform.position;
+            if (const vertex::Sprite* sprite = registry.get<vertex::Sprite>(entity)) {
+                center += sprite->size * 0.5f;
+            }
+
+            const glm::vec2 targetCenter = targetBox->position + targetBox->size * 0.5f;
+            const glm::vec2 toTarget = targetCenter - center;
+            const float distance = glm::length(toTarget);
+            const bool inRange = distance > 0.0f && distance <= turret.attackRange;
+
+            if (distance > 0.0f) {
+                const glm::vec2 aimDir = toTarget / distance;
+                if (Facing* facing = registry.get<Facing>(entity)) {
+                    facing->direction = aimDir;
+                }
+                if (anim != nullptr) {
+                    anim->column = facingColumn(aimDir);
+                }
+            }
+            if (anim != nullptr) {
+                anim->playing = inRange;
+            }
+
+            if (inRange && attack.cooldownTimer <= 0.0f) {
+                const bool burst = roll(rng) < turret.burstChance;
+                const bool didFire = burst ? radialProjectileAttack(registry, entity)
+                                           : projectileAttack(registry, entity);
+                fired = fired || didFire;
+            }
+        });
+
+    return fired;
 }
