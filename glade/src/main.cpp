@@ -172,6 +172,7 @@ int main() {
     spawner.track(registry, spider, 3);
     spawner.respawnDelay = 2.0f;
     KeyPress stressKey{vertex::Key::F5};
+    KeyPress broadPhaseKey{vertex::Key::F6};
     const float soundDelay = 0.15f;  // 150 ms
 
     while (!window.shouldClose()) {
@@ -186,6 +187,9 @@ int main() {
         lastTime = now;
         if (stressKey.pressed(window)) {
             spawner.spawnMore(100);
+        }
+        if (broadPhaseKey.pressed(window)) {
+            collisions.toggleBroadPhase();
         }
 
         const PlayerActions actions = playerInput(registry, window, walkSpeed, runSpeed);
@@ -258,7 +262,8 @@ int main() {
         renderer.setDepth(0.0f);
         renderer.end();
         const DebugStats stats{renderer.drawCalls(), registry.aliveCount(),
-                               collisions.checks()};
+                               collisions.checks(),
+                               collisions.usingGrid() ? "grid" : "brute"};
 
         vertex::Camera uiCamera;
         uiCamera.viewportSize = camera.viewportSize;

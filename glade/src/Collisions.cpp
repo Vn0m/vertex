@@ -21,12 +21,20 @@ bool isPair(const vertex::Registry& registry, const vertex::Contact& contact,
 
 }
 
+void Collisions::toggleBroadPhase() {
+    if (usingGrid()) {
+        mBroadPhase = &mBruteForce;
+    } else {
+        mBroadPhase = &mGrid;
+    }
+}
+
 bool Collisions::update(vertex::Registry& registry, const vertex::Tilemap& map) {
     mBodies.clear();
     registry.each<vertex::Collider>(
         [&](vertex::Entity entity, vertex::Collider&) { mBodies.push_back(entity); });
 
-    mBroadPhase.findContacts(registry, mBodies, mContacts);
+    mBroadPhase->findContacts(registry, mBodies, mContacts);
 
     bool playerHit = false;
     for (const vertex::Contact& contact : mContacts) {

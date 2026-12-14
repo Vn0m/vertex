@@ -38,8 +38,9 @@ void DebugOverlay::draw(vertex::Renderer& renderer, const vertex::BitmapFont& fo
     }
     char text[160];
     std::snprintf(text, sizeof(text),
-                  "FPS %.0f (%.2f ms)\nDraw calls %d\nEntities %zu\nChecks %zu", mFps,
-                  mFrameMs, stats.drawCalls, stats.entities, stats.collisionChecks);
+                  "FPS %.0f (%.2f ms)\nDraw calls %d\nEntities %zu\nChecks %zu (%s)",
+                  mFps, mFrameMs, stats.drawCalls, stats.entities, stats.collisionChecks,
+                  stats.broadPhase);
 
     const glm::vec2 textSize = vertex::measureText(font, text);
     renderer.drawSprite(panel, kPosition - kPadding, textSize + kPadding * 2.0f,

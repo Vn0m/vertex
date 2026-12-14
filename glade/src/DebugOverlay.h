@@ -13,6 +13,7 @@ struct DebugStats {
     int drawCalls{0};
     std::size_t entities{0};
     std::size_t collisionChecks{0};
+    const char* broadPhase{""};
 };
 
 class DebugOverlay {
