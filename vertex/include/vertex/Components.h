@@ -21,6 +21,16 @@ struct Sprite {
     glm::vec4 tint{1.0f};
 };
 
+struct Animation {
+    glm::ivec2 frameSize{16};
+    int column{0};
+    int firstRow{0};
+    int frameCount{1};
+    float secondsPerFrame{0.15f};
+    float timer{0.0f};
+    bool playing{true};
+};
+
 struct Collider {
     glm::vec2 offset{0.0f};
     glm::vec2 size{0.0f};

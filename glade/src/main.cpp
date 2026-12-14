@@ -1,3 +1,4 @@
+#include <vertex/AnimationSystem.h>
 #include <vertex/Components.h>
 #include <vertex/Particle.h>
 #include <vertex/Registry.h>
@@ -103,6 +104,7 @@ int main() {
         playerSheet, vertex::frameRect(*playerSheet, {16, 16}, 0, 0), {16.0f, 16.0f}};
     *registry.get<vertex::Collider>(player) =
         vertex::Collider{{3.0f, 10.0f}, {10.0f, 6.0f}};
+    registry.add(player, vertex::Animation{{16, 16}, 0, 0, 4});
 
     double lastTime = window.time();
 
@@ -132,6 +134,7 @@ int main() {
         }
 
         vertex::updatePhysics(registry, dt, *level);
+        vertex::updateAnimations(registry, dt);
 
         registry.each<vertex::Sprite, vertex::Knockback>(
             [&](vertex::Entity entity, vertex::Sprite& sprite,

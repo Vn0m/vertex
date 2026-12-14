@@ -3,6 +3,7 @@ add_library(vertex STATIC
     src/Window.cpp
     src/Renderer.cpp
     src/RenderSystem.cpp
+    src/AnimationSystem.cpp
     src/Particle.cpp
     src/Shader.cpp
     src/physics/Physics.cpp
