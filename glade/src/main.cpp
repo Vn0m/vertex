@@ -9,6 +9,7 @@
 #include <vertex/Tilemap.h>
 #include <vertex/AssetStore.h>
 #include <vertex/Audio.h>
+#include <vertex/Text.h>
 #include <vertex/Texture.h>
 #include <optional>
 #include <string>
@@ -59,11 +60,15 @@ int main() {
         assets.loadTexture("spider", gameAsset("sprites/monsters/spider_red.png"));
     vertex::Texture* fireSheet =
         assets.loadTexture("fire", gameAsset("sprites/particles/fire.png"));
+    vertex::Texture* fontSheet =
+        assets.loadTexture("font", gameAsset("fonts/font8x8.png"));
 
     if (!whiteSquare || !tileset || !playerSheet || !slimeSheet || !spiderSheet ||
-        !fireSheet) {
+        !fireSheet || !fontSheet) {
         return 1;
     }
+    const vertex::BitmapFont font{fontSheet, {8, 8}, 15, ' '};
+    const float uiDepth = 0.9f;
     const float canopyDepth = 0.5f;
     const float particleDepth = 0.4f;
     vertex::Tilemap* level =
@@ -235,6 +240,16 @@ int main() {
         hitSparks.draw(renderer, *whiteSquare);
         renderer.setDepthWrite(true);
         renderer.setDepth(0.0f);
+        renderer.end();
+
+        vertex::Camera uiCamera;
+        uiCamera.viewportSize = camera.viewportSize;
+        uiCamera.zoom = std::max(1.0f, std::round(framebuffer.height / 400.0f));
+        uiCamera.position = uiCamera.halfExtent();
+
+        renderer.begin(uiCamera);
+        renderer.setDepth(uiDepth);
+        vertex::drawText(renderer, font, "Glade", {4.0f, 4.0f});
         renderer.end();
 
         window.swapBuffers();
