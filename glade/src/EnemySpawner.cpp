@@ -4,6 +4,8 @@
 #include <vertex/Registry.h>
 #include <vertex/Tilemap.h>
 
+#include <glm/geometric.hpp>
+
 #include <cstddef>
 #include <queue>
 
@@ -62,7 +64,8 @@ EnemySpawner::EnemySpawner(const vertex::Tilemap& map, glm::vec2 origin)
     }
 }
 
-void EnemySpawner::track(const vertex::Registry& registry, vertex::Entity enemy) {
+void EnemySpawner::track(const vertex::Registry& registry, vertex::Entity enemy,
+                         int count) {
     const vertex::Collider* collider = registry.get<vertex::Collider>(enemy);
     const vertex::Sprite* sprite = registry.get<vertex::Sprite>(enemy);
     if (collider == nullptr || sprite == nullptr) {
@@ -82,6 +85,9 @@ void EnemySpawner::track(const vertex::Registry& registry, vertex::Entity enemy)
 
     mBlueprints.push_back(blueprint);
     mAlive.push_back({mBlueprints.size() - 1, enemy});
+    for (int i = 1; i < count; ++i) {
+        mPending.push_back({mBlueprints.size() - 1, 0.0f});
+    }
 }
 
 void EnemySpawner::update(vertex::Registry& registry, float deltaTime,
@@ -121,17 +127,31 @@ void EnemySpawner::update(vertex::Registry& registry, float deltaTime,
 std::optional<glm::vec2> EnemySpawner::findSpawnPoint(vertex::Registry& registry,
                                                       const Blueprint& blueprint,
                                                       const vertex::Rect& view) {
-    if (mReachableCells.empty()) {
-        return std::nullopt;
-    }
-
     const float tileSize = static_cast<float>(mMap.getTileSize());
     const vertex::Rect hidden{view.position - glm::vec2{viewMargin},
                               view.size + glm::vec2{viewMargin * 2.0f}};
-    std::uniform_int_distribution<std::size_t> pick(0, mReachableCells.size() - 1);
+
+    const std::vector<glm::ivec2>* cells = &mReachableCells;
+    if (spawnRadius > 0.0f) {
+        const glm::vec2 viewCenter = view.position + view.size * 0.5f;
+        const glm::vec2 halfTile{tileSize * 0.5f};
+        mCandidates.clear();
+        for (const glm::ivec2& cell : mReachableCells) {
+            const glm::vec2 cellCenter = glm::vec2(cell) * tileSize + halfTile;
+            if (glm::length(cellCenter - viewCenter) <= spawnRadius) {
+                mCandidates.push_back(cell);
+            }
+        }
+        cells = &mCandidates;
+    }
+    if (cells->empty()) {
+        return std::nullopt;
+    }
+
+    std::uniform_int_distribution<std::size_t> pick(0, cells->size() - 1);
 
     for (int attempt = 0; attempt < kAttemptsPerFrame; ++attempt) {
-        const glm::vec2 position = glm::vec2(mReachableCells[pick(mRandom)]) * tileSize;
+        const glm::vec2 position = glm::vec2((*cells)[pick(mRandom)]) * tileSize;
 
         const vertex::Rect drawn{position, blueprint.sprite.size};
         if (overlaps(drawn, hidden)) {

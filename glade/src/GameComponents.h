@@ -18,10 +18,10 @@ enum class AIState { Patrol, Chase, Return };
 
 struct EnemyAI {
     AIState state{AIState::Patrol};
- 
+
     float currentStateTimer{0.0f};
     float patrolDir{1.0f};  // +1 right, -1 left
- 
+
     float patrolSpeed{20.0f};
     float chaseSpeed{45.0f};
     float returnSpeed{35.0f};
@@ -32,7 +32,7 @@ struct EnemyAI {
     bool homeSet{false};
     // the enemy patrols from home.x - patrolRadius to home.x + patrolRadius
     float patrolRadius{48.0f};
- 
+
     // used by Return to notice when a wall keeps it from getting home
     float closestToHome{0.0f};
     float stuckTimer{0.0f};

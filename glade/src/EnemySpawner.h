@@ -22,12 +22,13 @@ class EnemySpawner {
 public:
     EnemySpawner(const vertex::Tilemap& map, glm::vec2 origin);
 
-    void track(const vertex::Registry& registry, vertex::Entity enemy);
+    void track(const vertex::Registry& registry, vertex::Entity enemy, int count = 1);
 
     void update(vertex::Registry& registry, float deltaTime, const vertex::Rect& view);
 
     float respawnDelay{5.0f};
     float viewMargin{16.0f};
+    float spawnRadius{0.0f};
 
 private:
     struct Blueprint {
@@ -60,6 +61,7 @@ private:
 
     const vertex::Tilemap& mMap;
     std::vector<glm::ivec2> mReachableCells;
+    std::vector<glm::ivec2> mCandidates;
     std::vector<Blueprint> mBlueprints;
     std::vector<Tracked> mAlive;
     std::vector<Pending> mPending;
