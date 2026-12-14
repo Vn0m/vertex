@@ -1,6 +1,11 @@
 #pragma once
 
-struct Player {};
+#include <glm/vec2.hpp>
+
+struct Player {
+    glm::vec2 previousInput{0.0f};
+    bool preferHorizontal{true};
+};
 
 enum class AIState { Patrol, Chase };
 
