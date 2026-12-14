@@ -55,5 +55,6 @@ PlayerActions playerInput(vertex::Registry& registry, vertex::Window& window,
             animation.secondsPerFrame = running ? kRunFrameTime : kWalkFrameTime;
         });
 
-    return {window.isKeyDown(vertex::Key::Space), window.isKeyDown(vertex::Key::F)};
+    return {window.isKeyDown(vertex::Key::Space), window.isKeyDown(vertex::Key::F),
+            running};
 }

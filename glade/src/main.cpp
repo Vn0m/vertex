@@ -26,6 +26,8 @@
 #include "GameComponents.h"
 #include "PlayerInput.h"
 #include "EnemySpawner.h"
+#include "WorldAudio.h"
+
 namespace {
 
 std::string gameAsset(const std::string& relativePath) {
@@ -161,15 +163,15 @@ int main() {
     double lastTime = window.time();
 
     vertex::Audio audio;
+    WorldAudio worldAudio;
     if (audio.init()) {
-        audio.loadSound("hit", std::string(GLADE_ASSET_DIR) + "/audio/small_hit.wav");
+        worldAudio.init(audio, GLADE_ASSET_DIR);
     }
 
     EnemySpawner spawner{*level, registry.get<vertex::Transform>(player)->position};
     spawner.track(registry, slime, 5);
     spawner.track(registry, spider, 3);
     spawner.respawnDelay = 2.0f;
-    const float soundDelay = 0.15f;  // 150 ms
 
     while (!window.shouldClose()) {
         window.pollEvents();
@@ -184,30 +186,39 @@ int main() {
 
         const PlayerActions actions = playerInput(registry, window, walkSpeed, runSpeed);
         if (actions.melee) {
-            if (const std::optional<glm::vec2> swingPos = meleeAttack(registry, player)) {
-                swingTrail.burst(*swingPos, {0.0f, 0.0f}, 8);
+            if (const std::optional<vertex::Aabb> swingBox =
+                    meleeAttack(registry, player)) {
+                swingTrail.burst(swingBox->position + swingBox->size * 0.5f,
+                                 {0.0f, 0.0f}, 8);
+                worldAudio.onWorldHit(audio, *level, *swingBox);
             }
         }
-        if (actions.ranged) {
-            projectileAttack(registry, player);
+        if (actions.ranged && projectileAttack(registry, player)) {
+            worldAudio.onFireballCast(audio);
         }
         updateEnemies(registry, *level, player, dt);
         faceMovement(registry);
 
         if (collisions.update(registry, *level)) {
-            audio.playDelay("hit", soundDelay);
+            worldAudio.onPlayerHit(audio);
         }
 
-        const std::vector<HitEvent> hits = updateCombat(registry, *level, dt);
-        if (!hits.empty()) {
-            audio.playDelay("hit", soundDelay);
-            for (const HitEvent& hit : hits) {
-                hitSparks.burst(hit.position, {0.0f, 0.0f}, 12);
+        const CombatEvents combat = updateCombat(registry, *level, dt);
+        for (const HitEvent& hit : combat.entityHits) {
+            if (hit.target == player) {
+                worldAudio.onPlayerHit(audio);
+            } else {
+                worldAudio.onEnemyHit(audio);
             }
+            hitSparks.burst(hit.position, {0.0f, 0.0f}, 12);
+        }
+        for (const vertex::Aabb& wallHit : combat.wallHits) {
+            worldAudio.onWorldHit(audio, *level, wallHit);
         }
 
         vertex::updatePhysics(registry, dt, *level);
         vertex::updateAnimations(registry, dt);
+        worldAudio.update(audio, registry, *level, player, actions.running, dt);
 
         registry.each<vertex::Sprite, vertex::Knockback>(
             [&](vertex::Entity entity, vertex::Sprite& sprite,

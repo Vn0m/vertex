@@ -1,4 +1,5 @@
 #pragma once
+#include <cstddef>
 #include <cstdint>
 #include <vector>
 #include <string>
@@ -26,6 +27,8 @@ public:
     int getTileSize() const;
     // for error handling
     bool valid() const;
+    std::size_t layerCount() const;
+    int tileAt(std::size_t layerIndex, int x, int y) const;
 
     // stores the pointer to texture and computes m tiles per row from the texture's width
     void setTileset(Texture* texture);

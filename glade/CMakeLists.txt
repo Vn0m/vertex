@@ -7,6 +7,7 @@ add_executable(glade
     src/CombatSystem.cpp
     src/DebugOverlay.cpp
     src/EnemySpawner.cpp
+    src/WorldAudio.cpp
 )
 
 target_link_libraries(glade PRIVATE vertex)
