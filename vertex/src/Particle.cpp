@@ -64,6 +64,12 @@ void ParticleEmitter::update(float dt, glm::vec2 pos, glm::vec2 vel, bool emitti
     }
 }
 
+void ParticleEmitter::burst(glm::vec2 pos, glm::vec2 vel, int count) {
+    for (int i = 0; i < count; ++i) {
+        respawn(mParticles[firstUnused()], pos, vel);
+    }
+}
+
 void ParticleEmitter::draw(Renderer& renderer, Texture& tex) const {
     for (const Particle& p : mParticles) {
         if (p.life > 0.0f) {

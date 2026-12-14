@@ -37,6 +37,8 @@ public:
 
     void update(float dt, glm::vec2 pos, glm::vec2 vel, bool emitting);
 
+    void burst(glm::vec2 pos, glm::vec2 vel, int count);
+
     void draw(Renderer& renderer, Texture& tex) const;
 
     std::size_t aliveCount() const;

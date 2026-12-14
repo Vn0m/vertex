@@ -30,8 +30,8 @@ glm::vec2 fourWayDirection(glm::vec2 input, Player& player) {
 
 }
 
-void playerInput(vertex::Registry& registry, vertex::Window& window, float walkSpeed,
-                 float runSpeed) {
+PlayerActions playerInput(vertex::Registry& registry, vertex::Window& window,
+                          float walkSpeed, float runSpeed) {
     glm::vec2 input{0.0f};
     if (window.isKeyDown(vertex::Key::A)) input.x -= 1.0f;
     if (window.isKeyDown(vertex::Key::D)) input.x += 1.0f;
@@ -44,10 +44,16 @@ void playerInput(vertex::Registry& registry, vertex::Window& window, float walkS
         [&](vertex::Entity entity, Player& player, vertex::Velocity& velocity,
             vertex::Animation& animation) {
             const glm::vec2 dir = fourWayDirection(input, player);
+            Facing* facing = registry.get<Facing>(entity);
+            if (facing != nullptr && dir != glm::vec2{0.0f}) {
+                facing->direction = dir;
+            }
             if (vertex::isKnockedBack(registry, entity)) {
                 return;
             }
             velocity.value = dir * (running ? runSpeed : walkSpeed);
             animation.secondsPerFrame = running ? kRunFrameTime : kWalkFrameTime;
         });
+
+    return {window.isKeyDown(vertex::Key::Space), window.isKeyDown(vertex::Key::F)};
 }

@@ -10,11 +10,14 @@
 #include <vertex/AssetStore.h>
 #include <vertex/Audio.h>
 #include <vertex/Texture.h>
+#include <optional>
 #include <string>
+#include <vector>
 #include <algorithm>
 #include <cmath>
 
 #include "Collisions.h"
+#include "CombatSystem.h"
 #include "EnemyAI.h"
 #include "FaceMovement.h"
 #include "Layers.h"
@@ -22,9 +25,11 @@
 #include "PlayerInput.h"
 
 namespace {
+
 std::string gameAsset(const std::string& relativePath) {
     return std::string(GLADE_ASSET_DIR) + "/" + relativePath;
 }
+
 }
 int main() {
     vertex::Window window;
@@ -42,8 +47,8 @@ int main() {
 
     vertex::Camera camera;
 
-    vertex::Texture* petalTexture =
-        assets.loadTexture("petal", gameAsset("textures/petal.png"));
+    vertex::Texture* whiteSquare =
+        assets.loadTexture("white", gameAsset("textures/white.png"));
     vertex::Texture* tileset =
         assets.loadTexture("glade", gameAsset("tileset/glade_tileset.png"));
     vertex::Texture* playerSheet =
@@ -52,11 +57,15 @@ int main() {
         assets.loadTexture("slime", gameAsset("sprites/monsters/slime.png"));
     vertex::Texture* spiderSheet =
         assets.loadTexture("spider", gameAsset("sprites/monsters/spider_red.png"));
+    vertex::Texture* fireSheet =
+        assets.loadTexture("fire", gameAsset("sprites/particles/fire.png"));
 
-    if (!petalTexture || !tileset || !playerSheet || !slimeSheet || !spiderSheet) {
+    if (!whiteSquare || !tileset || !playerSheet || !slimeSheet || !spiderSheet ||
+        !fireSheet) {
         return 1;
     }
     const float canopyDepth = 0.5f;
+    const float particleDepth = 0.4f;
     vertex::Tilemap* level =
         assets.loadTilemap("glade", {16,
                                      "glade",
@@ -71,15 +80,25 @@ int main() {
     const float tileSize = static_cast<float>(level->getTileSize());
     const glm::vec2 worldSize{level->getWidth() * tileSize,
                               level->getHeight() * tileSize};
-    vertex::EmitterSettings petals;
-    petals.maxParticles = 300;
-    petals.size = 14.0f;
-    petals.jitter = 8.0f;
-    petals.inheritVelocity = -0.1f;
-    petals.spread = 20.0f;
-    petals.spin = 3.0f;
-    petals.minBrightness = 0.7f;
-    vertex::ParticleEmitter petalTrail{petals};
+    vertex::EmitterSettings swing;
+    swing.maxParticles = 60;
+    swing.size = 5.0f;
+    swing.lifetime = 0.2f;
+    swing.jitter = 5.0f;
+    swing.spread = 10.0f;
+    swing.spin = 6.0f;
+    swing.minBrightness = 0.8f;
+    vertex::ParticleEmitter swingTrail{swing};
+
+    vertex::EmitterSettings sparks;
+    sparks.maxParticles = 120;
+    sparks.size = 4.0f;
+    sparks.lifetime = 0.35f;
+    sparks.jitter = 2.0f;
+    sparks.spread = 80.0f;
+    sparks.spin = 8.0f;
+    sparks.minBrightness = 0.6f;
+    vertex::ParticleEmitter hitSparks{sparks};
 
     vertex::Registry registry;
     auto makeBody = [&](const glm::vec2& position, vertex::Texture* sheet,
@@ -99,10 +118,32 @@ int main() {
         makeBody({76 * tileSize, 60 * tileSize}, slimeSheet, layer::Enemy, enemyMask);
     const vertex::Entity spider =
         makeBody({88 * tileSize, 60 * tileSize}, spiderSheet, layer::Enemy, enemyMask);
+    for (const vertex::Entity enemy : {slime, spider}) {
+        registry.add(enemy, Hurtbox{{0.0f, 0.0f}, {16.0f, 16.0f}, kTeamEnemy});
+        registry.add(enemy, Health{3, 3});
+    }
     const vertex::Entity player = makeBody({80 * tileSize, 64 * tileSize}, playerSheet,
                                            layer::Player, layer::Enemy);
 
     registry.add(player, Player{});
+    registry.add(player, Facing{});
+    registry.add(player, Hurtbox{{0.0f, 0.0f}, {16.0f, 16.0f}, kTeamPlayer});
+    registry.add(player, Health{5, 5});
+
+    MeleeAttack sword;
+    sword.team = kTeamPlayer;
+    registry.add(player, sword);
+
+    ProjectileAttack fireball;
+    fireball.texture = fireSheet;
+    fireball.uvRect = {24.0f / 96.0f, 0.0f, 8.0f / 96.0f, 1.0f};
+    fireball.spriteSize = {8.0f, 12.0f};
+    fireball.hitboxOffset = {0.0f, 2.0f};
+    fireball.hitboxSize = {8.0f, 8.0f};
+    fireball.speed = 240.0f;
+    fireball.duration = 1.2f;
+    fireball.team = kTeamPlayer;
+    registry.add(player, fireball);
     registry.add(slime, EnemyAI{});
 
     EnemyAI leftWalker;
@@ -128,12 +169,28 @@ int main() {
         const float dt = std::min(static_cast<float>(now - lastTime), 0.05f);
         lastTime = now;
 
-        playerInput(registry, window, walkSpeed, runSpeed);
+        const PlayerActions actions = playerInput(registry, window, walkSpeed, runSpeed);
+        if (actions.melee) {
+            if (const std::optional<glm::vec2> swingPos = meleeAttack(registry, player)) {
+                swingTrail.burst(*swingPos, {0.0f, 0.0f}, 8);
+            }
+        }
+        if (actions.ranged) {
+            projectileAttack(registry, player);
+        }
         updateEnemies(registry, *level, player, dt);
         faceMovement(registry);
 
         if (collisions.update(registry, *level)) {
             audio.playDelay("hit", soundDelay);
+        }
+
+        const std::vector<HitEvent> hits = updateCombat(registry, *level, dt);
+        if (!hits.empty()) {
+            audio.playDelay("hit", soundDelay);
+            for (const HitEvent& hit : hits) {
+                hitSparks.burst(hit.position, {0.0f, 0.0f}, 12);
+            }
         }
 
         vertex::updatePhysics(registry, dt, *level);
@@ -152,18 +209,17 @@ int main() {
                 }
             });
 
-        const vertex::Aabb playerBox = *vertex::colliderBox(registry, player);
-        const glm::vec2 playerCenter = playerBox.position + playerBox.size / 2.0f;
-
-        const glm::vec2 playerVelocity = registry.get<vertex::Velocity>(player)->value;
-        const bool moving = glm::length(playerVelocity) > 0.0f;
-        petalTrail.update(dt, playerCenter, playerVelocity, moving);
+        swingTrail.update(dt, {0.0f, 0.0f}, {0.0f, 0.0f}, false);
+        hitSparks.update(dt, {0.0f, 0.0f}, {0.0f, 0.0f}, false);
 
         const vertex::Dimensions framebuffer = window.framebufferSize();
         renderer.setViewport(framebuffer.width, framebuffer.height);
         camera.viewportSize = {framebuffer.width, framebuffer.height};
         camera.zoom = std::max(1.0f, std::round(framebuffer.height / 250.0f));
-        camera.position = playerCenter;
+        if (const std::optional<vertex::Aabb> playerBox =
+                vertex::colliderBox(registry, player)) {
+            camera.position = playerBox->position + playerBox->size * 0.5f;
+        }
         camera.clampTo(worldSize);
 
         const vertex::Rect view{camera.position - camera.halfExtent(),
@@ -173,10 +229,12 @@ int main() {
         renderer.begin(camera);
         level->draw(renderer, view);
         vertex::drawSprites(registry, renderer);
-
+        renderer.setDepth(particleDepth);
         renderer.setDepthWrite(false);
-        petalTrail.draw(renderer, *petalTexture);
+        swingTrail.draw(renderer, *whiteSquare);
+        hitSparks.draw(renderer, *whiteSquare);
         renderer.setDepthWrite(true);
+        renderer.setDepth(0.0f);
         renderer.end();
 
         window.swapBuffers();
