@@ -24,8 +24,10 @@
 #include "FaceMovement.h"
 #include "Layers.h"
 #include "GameComponents.h"
-#include "PlayerInput.h"
 #include "EnemySpawner.h"
+#include "KeyPress.h"
+#include "PlayerInput.h"
+
 namespace {
 
 std::string gameAsset(const std::string& relativePath) {
@@ -169,6 +171,7 @@ int main() {
     spawner.track(registry, slime, 5);
     spawner.track(registry, spider, 3);
     spawner.respawnDelay = 2.0f;
+    KeyPress stressKey{vertex::Key::F5};
     const float soundDelay = 0.15f;  // 150 ms
 
     while (!window.shouldClose()) {
@@ -181,6 +184,9 @@ int main() {
         const float dt = std::min(frameSeconds, 0.05f);
         overlay.update(window, frameSeconds);
         lastTime = now;
+        if (stressKey.pressed(window)) {
+            spawner.spawnMore(100);
+        }
 
         const PlayerActions actions = playerInput(registry, window, walkSpeed, runSpeed);
         if (actions.melee) {

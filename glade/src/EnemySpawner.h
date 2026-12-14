@@ -24,6 +24,8 @@ public:
 
     void track(const vertex::Registry& registry, vertex::Entity enemy, int count = 1);
 
+    void spawnMore(int count);
+
     void update(vertex::Registry& registry, float deltaTime, const vertex::Rect& view);
 
     float respawnDelay{5.0f};

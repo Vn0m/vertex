@@ -90,6 +90,15 @@ void EnemySpawner::track(const vertex::Registry& registry, vertex::Entity enemy,
     }
 }
 
+void EnemySpawner::spawnMore(int count) {
+    if (mBlueprints.empty()) {
+        return;
+    }
+    for (int i = 0; i < count; ++i) {
+        mPending.push_back({i % mBlueprints.size(), 0.0f});
+    }
+}
+
 void EnemySpawner::update(vertex::Registry& registry, float deltaTime,
                           const vertex::Rect& view) {
     for (std::size_t i = 0; i < mAlive.size();) {
