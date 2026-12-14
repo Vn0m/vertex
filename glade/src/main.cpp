@@ -1,3 +1,4 @@
+#include <vertex/AnimationSystem.h>
 #include <vertex/Components.h>
 #include <vertex/Particle.h>
 #include <vertex/Registry.h>
@@ -9,12 +10,14 @@
 #include <vertex/AssetStore.h>
 #include <vertex/Audio.h>
 #include <vertex/Texture.h>
-#include <iostream>
 #include <string>
 #include <algorithm>
 #include <cmath>
 
+#include "Collisions.h"
 #include "EnemyAI.h"
+#include "FaceMovement.h"
+#include "Layers.h"
 #include "GameComponents.h"
 #include "PlayerInput.h"
 
@@ -39,16 +42,18 @@ int main() {
 
     vertex::Camera camera;
 
-    vertex::Texture* whiteSquare =
-        assets.loadTexture("white", gameAsset("textures/white.png"));
     vertex::Texture* petalTexture =
         assets.loadTexture("petal", gameAsset("textures/petal.png"));
     vertex::Texture* tileset =
         assets.loadTexture("glade", gameAsset("tileset/glade_tileset.png"));
     vertex::Texture* playerSheet =
         assets.loadTexture("player", gameAsset("sprites/characters/ninja_green.png"));
+    vertex::Texture* slimeSheet =
+        assets.loadTexture("slime", gameAsset("sprites/monsters/slime.png"));
+    vertex::Texture* spiderSheet =
+        assets.loadTexture("spider", gameAsset("sprites/monsters/spider_red.png"));
 
-    if (!whiteSquare || !petalTexture || !tileset || !playerSheet) {
+    if (!petalTexture || !tileset || !playerSheet || !slimeSheet || !spiderSheet) {
         return 1;
     }
     const float canopyDepth = 0.5f;
@@ -77,34 +82,34 @@ int main() {
     vertex::ParticleEmitter petalTrail{petals};
 
     vertex::Registry registry;
-    auto makeBody = [&](const glm::vec2& position, const glm::vec2& velocity) {
-        const glm::vec2 size{14.0f, 14.0f};
+    auto makeBody = [&](const glm::vec2& position, vertex::Texture* sheet,
+                        std::uint32_t layer, std::uint32_t mask) {
         const vertex::Entity entity = registry.create();
         registry.add(entity, vertex::Transform{position});
-        registry.add(entity, vertex::Collider{{0.0f, 0.0f}, size});
-        registry.add(entity, vertex::Velocity{velocity});
+        registry.add(entity, vertex::Collider{{3.0f, 10.0f}, {10.0f, 6.0f}, layer, mask});
+        registry.add(entity, vertex::Velocity{});
         registry.add(entity, vertex::Knockback{});
-        registry.add(entity, vertex::Sprite{whiteSquare, {0, 0, 1, 1}, size});
+        registry.add(entity, vertex::Sprite{sheet, {}, {16.0f, 16.0f}});
+        registry.add(entity, vertex::Animation{{16, 16}, 0, 0, 4});
         return entity;
     };
 
-    const vertex::Entity rectA = makeBody({76 * tileSize, 60 * tileSize}, {80.0f, 0.0f});
-    const vertex::Entity rectB = makeBody({88 * tileSize, 60 * tileSize}, {-30.0f, 0.0f});
-    const vertex::Entity player = makeBody({80 * tileSize, 64 * tileSize}, {0.0f, 0.0f});
+    const std::uint32_t enemyMask = layer::Player | layer::Enemy;
+    const vertex::Entity slime =
+        makeBody({76 * tileSize, 60 * tileSize}, slimeSheet, layer::Enemy, enemyMask);
+    const vertex::Entity spider =
+        makeBody({88 * tileSize, 60 * tileSize}, spiderSheet, layer::Enemy, enemyMask);
+    const vertex::Entity player = makeBody({80 * tileSize, 64 * tileSize}, playerSheet,
+                                           layer::Player, layer::Enemy);
 
     registry.add(player, Player{});
-    registry.add(rectA, EnemyAI{});
+    registry.add(slime, EnemyAI{});
 
     EnemyAI leftWalker;
-
     leftWalker.patrolDir = -1.0f;
-    registry.add(rectB, leftWalker);
+    registry.add(spider, leftWalker);
 
-    *registry.get<vertex::Sprite>(player) = vertex::Sprite{
-        playerSheet, {0.0f, 0.0f, 16.0f / 64.0f, 16.0f / 112.0f}, {16.0f, 16.0f}};
-    *registry.get<vertex::Collider>(player) =
-        vertex::Collider{{3.0f, 10.0f}, {10.0f, 6.0f}};
-
+    Collisions collisions;
     double lastTime = window.time();
 
     vertex::Audio audio;
@@ -118,25 +123,21 @@ int main() {
         window.pollEvents();
 
         const double now = window.time();
-        const float moveSpeed = 200.0f;
+        const float walkSpeed = 75.0f;
+        const float runSpeed = 120.0f;
         const float dt = std::min(static_cast<float>(now - lastTime), 0.05f);
         lastTime = now;
 
-        playerInput(registry, window, moveSpeed);
+        playerInput(registry, window, walkSpeed, runSpeed);
         updateEnemies(registry, *level, player, dt);
-        // check for collision
-        if (vertex::resolveCollision(registry, rectA, rectB))
-            std::cout << "Basic Collision detected" << std::endl;
+        faceMovement(registry);
 
-        bool hitA = vertex::resolveCollision(registry, player, rectA);
-        bool hitB = vertex::resolveCollision(registry, player, rectB);
-
-        if (hitA || hitB) {
-            std::cout << "Player Collision detected" << std::endl;
+        if (collisions.update(registry, *level)) {
             audio.playDelay("hit", soundDelay);
         }
 
         vertex::updatePhysics(registry, dt, *level);
+        vertex::updateAnimations(registry, dt);
 
         registry.each<vertex::Sprite, vertex::Knockback>(
             [&](vertex::Entity entity, vertex::Sprite& sprite,

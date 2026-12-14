@@ -260,12 +260,8 @@ bool Tilemap::CheckSize(int width, int height, const std::string& path) const {
 }
 
 glm::vec4 Tilemap::tileUV(int tile) const {
-    int row = tile / mTilesPerRow;
-    int column = tile % mTilesPerRow;
-    const Dimensions tex = mTileset->getDimensions();
-    const float w = static_cast<float>(mTileSize) / static_cast<float>(tex.width);
-    const float h = static_cast<float>(mTileSize) / static_cast<float>(tex.height);
-    return {w * column, row * h, w, h};
+    return frameRect(*mTileset, {mTileSize, mTileSize}, tile % mTilesPerRow,
+                     tile / mTilesPerRow);
 }
 
 int Tilemap::index(int x, int y) const {

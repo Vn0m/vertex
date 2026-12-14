@@ -14,7 +14,8 @@ public:
         return "quadtree";
     }
 
-    void resolve(Registry& registry, const std::vector<Entity>& entities) override;
+    void findContacts(const Registry& registry, const std::vector<Entity>& entities,
+                      std::vector<Contact>& contacts) override;
 
 private:
     static constexpr float kMinNodeSizeFactor = 1.0f;

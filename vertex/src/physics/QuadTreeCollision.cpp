@@ -6,7 +6,10 @@
 
 namespace vertex {
 
-void QuadTreeCollision::resolve(Registry& registry, const std::vector<Entity>& entities) {
+void QuadTreeCollision::findContacts(const Registry& registry,
+                                     const std::vector<Entity>& entities,
+                                     std::vector<Contact>& contacts) {
+    contacts.clear();
     gatherBodies(registry, entities);
     if (mBoxes.size() < 2) {
         return;
@@ -32,7 +35,7 @@ void QuadTreeCollision::resolve(Registry& registry, const std::vector<Entity>& e
         mTree.query(mBoxes[i], mNeighbors);
         for (const std::uint32_t j : mNeighbors) {
             if (j > i) {
-                resolvePair(registry, i, j);
+                testPair(i, j, contacts);
             }
         }
     }

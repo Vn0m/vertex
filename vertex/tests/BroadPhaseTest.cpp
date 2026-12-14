@@ -60,17 +60,26 @@ std::vector<std::unique_ptr<vertex::CollisionMethod>> methodsUnderTest() {
     return methods;
 }
 
+void knockBackContacts(vertex::CollisionMethod& method, World& world,
+                       std::vector<vertex::Contact>& contacts) {
+    method.findContacts(world.registry, world.bodies, contacts);
+    for (const vertex::Contact& contact : contacts) {
+        vertex::resolveCollision(world.registry, contact.a, contact.b);
+    }
+}
+
 void checkMatchesBruteForce(vertex::CollisionMethod& method, const Scenario& scenario) {
     World expected;
     World actual;
     createBodies(expected, scenario);
     createBodies(actual, scenario);
     vertex::BruteForceCollision brute;
+    std::vector<vertex::Contact> contacts;
     int knockbacks = 0;
 
     for (int step = 0; step < kSteps; ++step) {
-        brute.resolve(expected.registry, expected.bodies);
-        method.resolve(actual.registry, actual.bodies);
+        knockBackContacts(brute, expected, contacts);
+        knockBackContacts(method, actual, contacts);
         vertex::updatePhysics(expected.registry, kStepDelta, scenario.world);
         vertex::updatePhysics(actual.registry, kStepDelta, scenario.world);
 

@@ -39,15 +39,16 @@ struct FrameTimings {
     double drawMs{0.0};
     double frameMs{0.0};
     int drawCalls{0};
+    std::size_t checks{0};
     int frames{0};
 
     void report(const char* methodName, int bodyCount) const {
         std::printf(
-            "[%s, %d bodies] %5.1f fps | frame %6.2f ms | collide %6.2f | update %5.2f | "
-            "draw %6.2f ms (%.1f calls)\n",
+            "[%s, %d bodies] %5.1f fps | frame %6.2f ms | collide %6.2f (%.0f checks) | "
+            "update %5.2f | draw %6.2f ms (%.1f calls)\n",
             methodName, bodyCount, frames * 1000.0 / frameMs, frameMs / frames,
-            collideMs / frames, updateMs / frames, drawMs / frames,
-            static_cast<double>(drawCalls) / frames);
+            collideMs / frames, static_cast<double>(checks) / frames, updateMs / frames,
+            drawMs / frames, static_cast<double>(drawCalls) / frames);
     }
 };
 
@@ -136,6 +137,7 @@ int main(int argc, char** argv) {
 
     vertex::Registry registry;
     const std::vector<vertex::Entity> bodies = createBodies(registry, bodyCount);
+    std::vector<vertex::Contact> contacts;
     FrameTimings timings;
     Clock::time_point lastReport = Clock::now();
 
@@ -144,7 +146,10 @@ int main(int argc, char** argv) {
         window.pollEvents();
 
         const Clock::time_point collideStart = Clock::now();
-        method->resolve(registry, bodies);
+        method->findContacts(registry, bodies, contacts);
+        for (const vertex::Contact& contact : contacts) {
+            vertex::resolveCollision(registry, contact.a, contact.b);
+        }
 
         const Clock::time_point updateStart = Clock::now();
         vertex::updatePhysics(registry, kStepDelta, framebuffer);
@@ -170,6 +175,7 @@ int main(int argc, char** argv) {
         timings.drawMs += millisecondsBetween(drawStart, drawEnd);
         timings.frameMs += millisecondsBetween(frameStart, frameEnd);
         timings.drawCalls += renderer.drawCalls();
+        timings.checks += method->checks();
         ++timings.frames;
 
         if (millisecondsBetween(lastReport, frameEnd) >= kReportIntervalMs) {
