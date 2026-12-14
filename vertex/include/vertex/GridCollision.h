@@ -14,7 +14,8 @@ public:
         return "grid";
     }
 
-    void resolve(Registry& registry, const std::vector<Entity>& entities) override;
+    void findContacts(const Registry& registry, const std::vector<Entity>& entities,
+                      std::vector<Contact>& contacts) override;
 
 private:
     static constexpr float kCellSizeFactor = 2.0f;

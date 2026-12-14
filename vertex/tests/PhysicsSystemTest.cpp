@@ -47,6 +47,7 @@ void bruteForceMatchesEveryPair() {
     createBodies(actual, bounds);
 
     BruteForceCollision brute;
+    std::vector<Contact> contacts;
     int knockbacks = 0;
     for (int step = 0; step < 200; ++step) {
         for (std::size_t i = 0; i < expected.bodies.size(); ++i) {
@@ -55,7 +56,10 @@ void bruteForceMatchesEveryPair() {
                                  expected.bodies[j]);
             }
         }
-        brute.resolve(actual.registry, actual.bodies);
+        brute.findContacts(actual.registry, actual.bodies, contacts);
+        for (const Contact& contact : contacts) {
+            resolveCollision(actual.registry, contact.a, contact.b);
+        }
         updatePhysics(expected.registry, 0.016f, bounds);
         updatePhysics(actual.registry, 0.016f, bounds);
 

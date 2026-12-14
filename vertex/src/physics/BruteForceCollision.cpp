@@ -2,12 +2,14 @@
 
 namespace vertex {
 
-void BruteForceCollision::resolve(Registry& registry,
-                                  const std::vector<Entity>& entities) {
+void BruteForceCollision::findContacts(const Registry& registry,
+                                       const std::vector<Entity>& entities,
+                                       std::vector<Contact>& contacts) {
+    contacts.clear();
     gatherBodies(registry, entities);
     for (std::size_t i = 0; i < mBoxes.size(); ++i) {
         for (std::size_t j = i + 1; j < mBoxes.size(); ++j) {
-            resolvePair(registry, i, j);
+            testPair(i, j, contacts);
         }
     }
 }

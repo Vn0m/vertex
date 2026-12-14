@@ -10,7 +10,8 @@ public:
         return "brute";
     }
 
-    void resolve(Registry& registry, const std::vector<Entity>& entities) override;
+    void findContacts(const Registry& registry, const std::vector<Entity>& entities,
+                      std::vector<Contact>& contacts) override;
 };
 
 }
