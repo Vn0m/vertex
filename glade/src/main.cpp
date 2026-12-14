@@ -19,6 +19,7 @@
 
 #include "Collisions.h"
 #include "CombatSystem.h"
+#include "DebugOverlay.h"
 #include "EnemyAI.h"
 #include "FaceMovement.h"
 #include "Layers.h"
@@ -67,7 +68,7 @@ int main() {
         !fireSheet || !fontSheet) {
         return 1;
     }
-    const vertex::BitmapFont font{fontSheet, {8, 8}, 15, ' '};
+    const vertex::BitmapFont font{fontSheet, {8, 8}, 15, ' ', 2};
     const float uiDepth = 0.9f;
     const float canopyDepth = 0.5f;
     const float particleDepth = 0.4f;
@@ -156,6 +157,7 @@ int main() {
     registry.add(spider, leftWalker);
 
     Collisions collisions;
+    DebugOverlay overlay;
     double lastTime = window.time();
 
     vertex::Audio audio;
@@ -171,7 +173,9 @@ int main() {
         const double now = window.time();
         const float walkSpeed = 75.0f;
         const float runSpeed = 120.0f;
-        const float dt = std::min(static_cast<float>(now - lastTime), 0.05f);
+        const float frameSeconds = static_cast<float>(now - lastTime);
+        const float dt = std::min(frameSeconds, 0.05f);
+        overlay.update(window, frameSeconds);
         lastTime = now;
 
         const PlayerActions actions = playerInput(registry, window, walkSpeed, runSpeed);
@@ -241,6 +245,8 @@ int main() {
         renderer.setDepthWrite(true);
         renderer.setDepth(0.0f);
         renderer.end();
+        const DebugStats stats{renderer.drawCalls(), registry.aliveCount(),
+                               collisions.checks()};
 
         vertex::Camera uiCamera;
         uiCamera.viewportSize = camera.viewportSize;
@@ -249,7 +255,7 @@ int main() {
 
         renderer.begin(uiCamera);
         renderer.setDepth(uiDepth);
-        vertex::drawText(renderer, font, "Glade", {4.0f, 4.0f});
+        overlay.draw(renderer, font, *whiteSquare, stats);
         renderer.end();
 
         window.swapBuffers();

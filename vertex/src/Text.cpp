@@ -1,9 +1,30 @@
 #include "vertex/Text.h"
 
+#include <algorithm>
+
 #include "vertex/Renderer.h"
 #include "vertex/Texture.h"
 
 namespace vertex {
+
+glm::vec2 measureText(const BitmapFont& font, std::string_view text, float scale) {
+    int longestLine = 0;
+    int currentLine = 0;
+    int lines = text.empty() ? 0 : 1;
+    for (const char c : text) {
+        if (c == '\n') {
+            ++lines;
+            currentLine = 0;
+        } else {
+            ++currentLine;
+            longestLine = std::max(longestLine, currentLine);
+        }
+    }
+    const float lineHeight = static_cast<float>(font.glyphSize.y + font.lineGap);
+    return glm::vec2{longestLine * font.glyphSize.x,
+                     lines * lineHeight - (lines > 0 ? font.lineGap : 0)} *
+           scale;
+}
 
 void drawText(Renderer& renderer, const BitmapFont& font, std::string_view text,
               glm::vec2 position, float scale, glm::vec4 color) {
@@ -18,7 +39,7 @@ void drawText(Renderer& renderer, const BitmapFont& font, std::string_view text,
     for (const char c : text) {
         if (c == '\n') {
             pen.x = position.x;
-            pen.y += glyphSize.y;
+            pen.y += glyphSize.y + font.lineGap * scale;
             continue;
         }
         const int index = static_cast<unsigned char>(c) - font.firstChar;
