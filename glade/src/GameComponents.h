@@ -95,5 +95,9 @@ struct Health {
     int max{1};
 };
 
+struct ContactDamage {
+    int amount{10};
+};
+
 constexpr int kTeamPlayer = 1;
 constexpr int kTeamEnemy = 2;

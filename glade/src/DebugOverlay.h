@@ -2,6 +2,8 @@
 
 #include <cstddef>
 
+#include <glm/vec2.hpp>
+
 namespace vertex {
 class Renderer;
 class Texture;
@@ -14,6 +16,7 @@ struct DebugStats {
     std::size_t entities{0};
     std::size_t collisionChecks{0};
     const char* broadPhase{""};
+    glm::ivec2 playerTile{0};
 };
 
 class DebugOverlay {

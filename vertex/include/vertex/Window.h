@@ -19,12 +19,15 @@ public:
     bool create(const Dimensions& dimensions, const std::string& title);
 
     Dimensions framebufferSize() const;
+    Dimensions size() const;
     void setVsync(bool enabled);
 
     void pollEvents();
     void swapBuffers();
 
     bool isKeyDown(Key key);
+    bool isMouseDown(MouseButton button);
+    glm::vec2 cursorPosition() const;
     bool shouldClose() const;
 
     double time() const;

@@ -133,4 +133,6 @@ enum class Key {
     Unknown = -1
 };
 
+enum class MouseButton { Left = 0, Right = 1, Middle = 2 };
+
 }  // end namespace vertex

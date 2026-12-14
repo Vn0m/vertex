@@ -25,6 +25,7 @@
 #include "FaceMovement.h"
 #include "Layers.h"
 #include "GameComponents.h"
+#include "Hud.h"
 #include "EnemySpawner.h"
 #include "KeyPress.h"
 #include "PlayerInput.h"
@@ -66,9 +67,10 @@ int main() {
         assets.loadTexture("fire", gameAsset("sprites/particles/fire.png"));
     vertex::Texture* fontSheet =
         assets.loadTexture("font", gameAsset("fonts/font8x8.png"));
+    vertex::Texture* heartSheet = assets.loadTexture("hearts", gameAsset("ui/heart.png"));
 
     if (!whiteSquare || !tileset || !playerSheet || !slimeSheet || !spiderSheet ||
-        !fireSheet || !fontSheet) {
+        !fireSheet || !fontSheet || !heartSheet) {
         return 1;
     }
     const vertex::BitmapFont font{fontSheet, {8, 8}, 15, ' ', 2};
@@ -131,14 +133,19 @@ int main() {
         registry.add(enemy, Hurtbox{{0.0f, 0.0f}, {16.0f, 16.0f}, kTeamEnemy});
         registry.add(enemy, Health{3, 3});
     }
-    const vertex::Entity player = makeBody({80 * tileSize, 64 * tileSize}, playerSheet,
-                                           layer::Player, layer::Enemy);
+    registry.add(slime, ContactDamage{10});
+    registry.add(spider, ContactDamage{15});
+
+    const glm::ivec2 spawnTile{80, 64};
+    const glm::vec2 spawnPoint = glm::vec2{spawnTile} * tileSize;
+    const vertex::Entity player =
+        makeBody(spawnPoint, playerSheet, layer::Player, layer::Enemy);
 
     registry.add(player, Player{});
     registry.add(player, Facing{});
     registry.add(player, AttackPose{});
     registry.add(player, Hurtbox{{0.0f, 0.0f}, {16.0f, 16.0f}, kTeamPlayer});
-    registry.add(player, Health{5, 5});
+    registry.add(player, Health{100, 100});
 
     MeleeAttack sword;
     sword.team = kTeamPlayer;
@@ -174,11 +181,25 @@ int main() {
     spawner.track(registry, spider, 3);
     spawner.respawnDelay = 2.0f;
     const float cameraSharpness = 8.0f;
-    camera.position = registry.get<vertex::Transform>(player)->position;
+    camera.position = spawnPoint;
+    const float respawnGraceSeconds = 1.5f;
 
     KeyPress stressKey{vertex::Key::F5};
     KeyPress broadPhaseKey{vertex::Key::F6};
+    GameOverScreen gameOverScreen;
+    bool gameOver = false;
     const float soundDelay = 0.15f;  // 150 ms
+
+    auto respawn = [&]() {
+        Health* health = registry.get<Health>(player);
+        health->current = health->max;
+        registry.get<vertex::Transform>(player)->position = spawnPoint;
+        registry.get<vertex::Velocity>(player)->value = glm::vec2{0.0f};
+        *registry.get<vertex::Knockback>(player) = vertex::Knockback{};
+        registry.get<Hurtbox>(player)->invulnerableTimer = respawnGraceSeconds;
+        camera.position = spawnPoint;
+        gameOver = false;
+    };
 
     while (!window.shouldClose()) {
         window.pollEvents();
@@ -190,57 +211,64 @@ int main() {
         const float dt = std::min(frameSeconds, 0.05f);
         overlay.update(window, frameSeconds);
         lastTime = now;
-        if (stressKey.pressed(window)) {
-            spawner.spawnMore(100);
-        }
-        if (broadPhaseKey.pressed(window)) {
-            collisions.toggleBroadPhase();
-        }
 
-        const PlayerActions actions = playerInput(registry, window, walkSpeed, runSpeed);
-        if (actions.melee) {
-            if (const std::optional<glm::vec2> swingPos = meleeAttack(registry, player)) {
-                swingTrail.burst(*swingPos, {0.0f, 0.0f}, 8);
-                startAttackPose(registry, player);
+        if (!gameOver) {
+            if (stressKey.pressed(window)) {
+                spawner.spawnMore(100);
             }
-        }
-        if (actions.ranged) {
-            projectileAttack(registry, player);
-        }
-        updateEnemies(registry, *level, player, dt);
-        faceMovement(registry);
-
-        if (collisions.update(registry, *level)) {
-            audio.playDelay("hit", soundDelay);
-        }
-
-        const std::vector<HitEvent> hits = updateCombat(registry, *level, dt);
-        if (!hits.empty()) {
-            audio.playDelay("hit", soundDelay);
-            for (const HitEvent& hit : hits) {
-                hitSparks.burst(hit.position, {0.0f, 0.0f}, 12);
+            if (broadPhaseKey.pressed(window)) {
+                collisions.toggleBroadPhase();
             }
-        }
 
-        vertex::updatePhysics(registry, dt, *level);
-        vertex::updateAnimations(registry, dt);
-        updateAttackPoses(registry, dt);
-
-        registry.each<vertex::Sprite, vertex::Knockback>(
-            [&](vertex::Entity entity, vertex::Sprite& sprite,
-                vertex::Knockback& knockback) {
-                const EnemyAI* ai = registry.get<EnemyAI>(entity);
-                if (knockback.active) {
-                    sprite.tint = glm::vec4(1.0f, 0.0f, 0.0f, 1.0f);
-                } else if (ai != nullptr && ai->state == AIState::Chase) {
-                    sprite.tint = glm::vec4(1.0f, 0.6f, 0.2f, 1.0f);
-                } else {
-                    sprite.tint = glm::vec4(1.0f);
+            const PlayerActions actions =
+                playerInput(registry, window, walkSpeed, runSpeed);
+            if (actions.melee) {
+                if (const std::optional<glm::vec2> swingPos =
+                        meleeAttack(registry, player)) {
+                    swingTrail.burst(*swingPos, {0.0f, 0.0f}, 8);
+                    startAttackPose(registry, player);
                 }
-            });
+            }
+            if (actions.ranged) {
+                projectileAttack(registry, player);
+            }
+            updateEnemies(registry, *level, player, dt);
+            faceMovement(registry);
 
-        swingTrail.update(dt, {0.0f, 0.0f}, {0.0f, 0.0f}, false);
-        hitSparks.update(dt, {0.0f, 0.0f}, {0.0f, 0.0f}, false);
+            if (collisions.update(registry, *level)) {
+                audio.playDelay("hit", soundDelay);
+            }
+
+            const std::vector<HitEvent> hits = updateCombat(registry, *level, dt);
+            if (!hits.empty()) {
+                audio.playDelay("hit", soundDelay);
+                for (const HitEvent& hit : hits) {
+                    hitSparks.burst(hit.position, {0.0f, 0.0f}, 12);
+                }
+            }
+
+            vertex::updatePhysics(registry, dt, *level);
+            vertex::updateAnimations(registry, dt);
+            updateAttackPoses(registry, dt);
+
+            registry.each<vertex::Sprite, vertex::Knockback>(
+                [&](vertex::Entity entity, vertex::Sprite& sprite,
+                    vertex::Knockback& knockback) {
+                    const EnemyAI* ai = registry.get<EnemyAI>(entity);
+                    if (knockback.active) {
+                        sprite.tint = glm::vec4(1.0f, 0.0f, 0.0f, 1.0f);
+                    } else if (ai != nullptr && ai->state == AIState::Chase) {
+                        sprite.tint = glm::vec4(1.0f, 0.6f, 0.2f, 1.0f);
+                    } else {
+                        sprite.tint = glm::vec4(1.0f);
+                    }
+                });
+
+            swingTrail.update(dt, {0.0f, 0.0f}, {0.0f, 0.0f}, false);
+            hitSparks.update(dt, {0.0f, 0.0f}, {0.0f, 0.0f}, false);
+
+            gameOver = registry.get<Health>(player)->current <= 0;
+        }
 
         const vertex::Dimensions framebuffer = window.framebufferSize();
         renderer.setViewport(framebuffer.width, framebuffer.height);
@@ -256,7 +284,9 @@ int main() {
         const vertex::Rect view{camera.position - camera.halfExtent(),
                                 camera.halfExtent() * 2.0f};
 
-        spawner.update(registry, dt, view);
+        if (!gameOver) {
+            spawner.update(registry, dt, view);
+        }
 
         renderer.clear({0.10f, 0.11f, 0.15f, 1.0f});
         renderer.begin(camera);
@@ -269,18 +299,30 @@ int main() {
         renderer.setDepthWrite(true);
         renderer.setDepth(0.0f);
         renderer.end();
-        const DebugStats stats{renderer.drawCalls(), registry.aliveCount(),
-                               collisions.checks(),
-                               collisions.usingGrid() ? "grid" : "brute"};
+        const vertex::Transform* playerTransform =
+            registry.get<vertex::Transform>(player);
+        const DebugStats stats{
+            renderer.drawCalls(), registry.aliveCount(), collisions.checks(),
+            collisions.usingGrid() ? "grid" : "brute",
+            level->worldToCell(playerTransform->position + glm::vec2{tileSize * 0.5f})};
 
         vertex::Camera uiCamera;
         uiCamera.viewportSize = camera.viewportSize;
         uiCamera.zoom = std::max(1.0f, std::round(framebuffer.height / 400.0f));
         uiCamera.position = uiCamera.halfExtent();
+        const glm::vec2 uiSize = uiCamera.halfExtent() * 2.0f;
+
+        if (gameOver && gameOverScreen.respawnRequested(window, uiSize)) {
+            respawn();
+        }
 
         renderer.begin(uiCamera);
         renderer.setDepth(uiDepth);
+        drawHearts(renderer, *heartSheet, *registry.get<Health>(player), uiSize);
         overlay.draw(renderer, font, *whiteSquare, stats);
+        if (gameOver) {
+            gameOverScreen.draw(renderer, font, *whiteSquare, uiSize);
+        }
         renderer.end();
 
         window.swapBuffers();

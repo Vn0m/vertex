@@ -8,6 +8,7 @@ add_executable(glade
     src/DebugOverlay.cpp
     src/EnemySpawner.cpp
     src/AttackPose.cpp
+    src/Hud.cpp
 )
 
 target_link_libraries(glade PRIVATE vertex)

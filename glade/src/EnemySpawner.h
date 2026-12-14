@@ -40,6 +40,7 @@ private:
         std::optional<vertex::Knockback> knockback;
         std::optional<Hurtbox> hurtbox;
         std::optional<Health> health;
+        std::optional<ContactDamage> contactDamage;
         std::optional<EnemyAI> ai;
         std::optional<MeleeAttack> melee;
         std::optional<ProjectileAttack> projectile;
