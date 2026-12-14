@@ -5,6 +5,7 @@ add_executable(glade
     src/FaceMovement.cpp
     src/Collisions.cpp
     src/CombatSystem.cpp
+    src/EnemySpawner.cpp
 )
 
 target_link_libraries(glade PRIVATE vertex)
