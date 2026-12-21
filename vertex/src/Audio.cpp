@@ -30,9 +30,9 @@ void startSound(ma_engine& engine, Sound& sound, float startDelaySeconds = 0.0f)
     ma_sound_seek_to_pcm_frame(&sound.sound, 0);
 
     const ma_uint64 nowMs = ma_engine_get_time_in_milliseconds(&engine);
-    const ma_uint64 delayMs =
-        startDelaySeconds > 0.0f ? static_cast<ma_uint64>(startDelaySeconds * 1000.0f)
-                                 : 0;
+    const ma_uint64 delayMs = startDelaySeconds > 0.0f
+                                  ? static_cast<ma_uint64>(startDelaySeconds * 1000.0f)
+                                  : 0;
     const ma_uint64 startMs = nowMs + delayMs;
 
     if (delayMs > 0) {
