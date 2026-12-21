@@ -1,12 +1,17 @@
 #include "Collisions.h"
 
+#include <algorithm>
+
 #include <vertex/Components.h>
 #include <vertex/PhysicsSystem.h>
 #include <vertex/Registry.h>
 
+#include "GameComponents.h"
 #include "Layers.h"
 
 namespace {
+
+constexpr float kContactInvulnerableSeconds = 0.8f;
 
 bool isOn(const vertex::Registry& registry, vertex::Entity entity, std::uint32_t bits) {
     const vertex::Collider* collider = registry.get<vertex::Collider>(entity);
@@ -19,6 +24,27 @@ bool isPair(const vertex::Registry& registry, const vertex::Contact& contact,
            (isOn(registry, contact.a, second) && isOn(registry, contact.b, first));
 }
 
+void applyContactDamage(vertex::Registry& registry, vertex::Entity target,
+                        vertex::Entity source) {
+    const ContactDamage* damage = registry.get<ContactDamage>(source);
+    Health* health = registry.get<Health>(target);
+    Hurtbox* hurtbox = registry.get<Hurtbox>(target);
+    if (damage == nullptr || health == nullptr || hurtbox == nullptr ||
+        hurtbox->invulnerableTimer > 0.0f) {
+        return;
+    }
+    health->current = std::max(0, health->current - damage->amount);
+    hurtbox->invulnerableTimer = kContactInvulnerableSeconds;
+}
+
+}
+
+void Collisions::toggleBroadPhase() {
+    if (usingGrid()) {
+        mBroadPhase = &mBruteForce;
+    } else {
+        mBroadPhase = &mGrid;
+    }
 }
 
 bool Collisions::update(vertex::Registry& registry, const vertex::Tilemap& map) {
@@ -26,13 +52,19 @@ bool Collisions::update(vertex::Registry& registry, const vertex::Tilemap& map) 
     registry.each<vertex::Collider>(
         [&](vertex::Entity entity, vertex::Collider&) { mBodies.push_back(entity); });
 
-    mBroadPhase.findContacts(registry, mBodies, mContacts);
+    mBroadPhase->findContacts(registry, mBodies, mContacts);
 
     bool playerHit = false;
     for (const vertex::Contact& contact : mContacts) {
-        if (isPair(registry, contact, layer::Player, layer::Enemy) &&
-            vertex::resolveCollision(registry, contact.a, contact.b)) {
-            playerHit = true;
+        if (!isPair(registry, contact, layer::Player, layer::Enemy) ||
+            !vertex::resolveCollision(registry, contact.a, contact.b)) {
+            continue;
+        }
+        playerHit = true;
+        if (isOn(registry, contact.a, layer::Player)) {
+            applyContactDamage(registry, contact.a, contact.b);
+        } else {
+            applyContactDamage(registry, contact.b, contact.a);
         }
     }
 

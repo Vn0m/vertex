@@ -1,7 +1,7 @@
 # Vertex
 
 A 2D game engine written in C++17 and OpenGL 3.3, plus **Glade**, a small
-top-down RPG.
+top-down RPG built on it to prove the engine works.
 
 CSCI 49900 capstone, Hunter College, Fall 2026.
 
@@ -23,12 +23,67 @@ Already cloned without `--recursive`:
 git submodule update --init --recursive
 ```
 
+Builds on macOS, Linux and Windows. CI builds all three, runs the tests, and
+rejects code that fails `clang-format`.
+
+## Playing Glade
+
+| Key | Action |
+|-----|--------|
+| WASD | Move (4-way, last pressed direction wins) |
+| Left Shift | Run |
+| Space | Sword |
+| F | Fireball |
+| F3 | Toggle debug overlay |
+| F5 | Spawn 100 more enemies (stress test) |
+| F6 | Switch collision broad phase between grid and brute force |
+| Enter or click | Respawn on the game over screen |
+
+On a Mac keyboard, hold `fn` for the F keys.
+
+The debug overlay shows FPS and frame time, draw calls, live entities,
+collision pair checks per frame, and the player's tile.
+
+## Engine features
+
+- **ECS**: sparse-set component storage with versioned entity handles, so a
+  stale handle to a destroyed entity is detected instead of reading reused data
+- **Renderer**: batched sprite renderer, one draw call per texture run, with
+  camera culling and depth-based sprite ordering (things lower on screen draw
+  in front)
+- **Camera**: orthographic, zoom, clamped to the map, smooth frame-rate
+  independent follow
+- **Sprite sheets and animation**: frame lookup by column and row, timed
+  animation driven by an ECS system
+- **Text and UI**: bitmap font rendering and a screen-space UI pass
+- **Tilemaps**: multi-layer CSV maps with a collision layer, validated on load
+- **Physics and collision**: AABB collision with layer masks and triggers,
+  knockback, wall sliding, and three interchangeable broad phases (brute force,
+  uniform grid, quadtree)
+- **Particles**: fixed-size pool, no allocation per frame, additive blending
+- **Audio**: miniaudio wrapper for sounds, music loops and rate-limited effects
+- **Assets**: load-once asset store shared by name
+
 ## Layout
 
 ```
 vertex/   the engine, built as a static library
-glade/    the game executable
-vendor/   third-party dependencies
+  include/vertex/   public headers, the only part glade can see
+  src/              implementation
+  tests/            unit tests (ctest)
+  bench/            benchmarks
+glade/    the game executable and its assets
+vendor/   third-party dependencies (GLFW, GLM, stb, glad, miniaudio)
+```
+
+The dependency only goes one way: glade uses vertex, vertex never includes
+anything from glade. GLFW and OpenGL are private to the engine, so game code
+cannot call them directly.
+
+## Tests
+
+```sh
+ctest --test-dir build --output-on-failure
 ```
 
 ## Benchmarks
@@ -59,11 +114,15 @@ cmake -B build-release -DCMAKE_BUILD_TYPE=Release
 cmake --build build-release --parallel
 ./bin/vertex_SpriteBench 10000
 ./bin/vertex_SpriteBench 50000 2
+./bin/vertex_CollisionBench grid 5000
 ```
+
+`vertex_CollisionBench` takes `brute`, `grid` or `quad` and a body count, and
+reports frame time and pair checks per frame.
 
 ## Credits
 
-Glade's art (characters, monsters, tileset, particles, UI) is from the
+Glade's art (characters, monsters, tileset, particles, UI, font) is from the
 [Ninja Adventure asset pack](https://pixel-boy.itch.io/ninja-adventure-asset-pack)
 by Pixel-boy and AAA, released under CC0.
 

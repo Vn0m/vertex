@@ -79,6 +79,7 @@ void EnemySpawner::track(const vertex::Registry& registry, vertex::Entity enemy,
     blueprint.knockback = copyOf<vertex::Knockback>(registry, enemy);
     blueprint.hurtbox = copyOf<Hurtbox>(registry, enemy);
     blueprint.health = copyOf<Health>(registry, enemy);
+    blueprint.contactDamage = copyOf<ContactDamage>(registry, enemy);
     blueprint.ai = copyOf<EnemyAI>(registry, enemy);
     blueprint.melee = copyOf<MeleeAttack>(registry, enemy);
     blueprint.projectile = copyOf<ProjectileAttack>(registry, enemy);
@@ -87,6 +88,15 @@ void EnemySpawner::track(const vertex::Registry& registry, vertex::Entity enemy,
     mAlive.push_back({mBlueprints.size() - 1, enemy});
     for (int i = 1; i < count; ++i) {
         mPending.push_back({mBlueprints.size() - 1, 0.0f});
+    }
+}
+
+void EnemySpawner::spawnMore(int count) {
+    if (mBlueprints.empty()) {
+        return;
+    }
+    for (int i = 0; i < count; ++i) {
+        mPending.push_back({i % mBlueprints.size(), 0.0f});
     }
 }
 
@@ -207,6 +217,9 @@ vertex::Entity EnemySpawner::spawn(vertex::Registry& registry, const Blueprint& 
         Health health = *blueprint.health;
         health.current = health.max;
         registry.add(entity, health);
+    }
+    if (blueprint.contactDamage) {
+        registry.add(entity, *blueprint.contactDamage);
     }
     if (blueprint.ai) {
         EnemyAI ai = *blueprint.ai;

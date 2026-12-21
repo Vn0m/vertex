@@ -79,6 +79,12 @@ Dimensions Window::framebufferSize() const {
     return {width, height};
 }
 
+Dimensions Window::size() const {
+    int width{0}, height{0};
+    glfwGetWindowSize(mWindowPtr, &width, &height);
+    return {width, height};
+}
+
 void Window::setVsync(bool enabled) {
     glfwSwapInterval(enabled ? 1 : 0);
 }
@@ -93,6 +99,16 @@ void Window::swapBuffers() {
 // using polling for movement
 bool Window::isKeyDown(Key key) {
     return glfwGetKey(mWindowPtr, static_cast<int>(key)) == GLFW_PRESS;
+}
+
+bool Window::isMouseDown(MouseButton button) {
+    return glfwGetMouseButton(mWindowPtr, static_cast<int>(button)) == GLFW_PRESS;
+}
+
+glm::vec2 Window::cursorPosition() const {
+    double x{0.0}, y{0.0};
+    glfwGetCursorPos(mWindowPtr, &x, &y);
+    return {static_cast<float>(x), static_cast<float>(y)};
 }
 
 bool Window::shouldClose() const {

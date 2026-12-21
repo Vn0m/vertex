@@ -5,6 +5,7 @@
 
 #include <glm/vec2.hpp>
 #include <vertex/Entity.h>
+#include <vertex/types.h>
 
 namespace vertex {
 class Registry;
@@ -16,7 +17,13 @@ struct HitEvent {
     glm::vec2 position;
 };
 
-std::optional<glm::vec2> meleeAttack(vertex::Registry& registry, vertex::Entity owner);
+struct CombatEvents {
+    std::vector<HitEvent> entityHits;
+    std::vector<vertex::Aabb> wallHits;
+};
+
+std::optional<vertex::Aabb> meleeAttack(vertex::Registry& registry, vertex::Entity owner);
 bool projectileAttack(vertex::Registry& registry, vertex::Entity owner);
-std::vector<HitEvent> updateCombat(vertex::Registry& registry, const vertex::Tilemap& map,
-                                   float deltaTime);
+bool radialProjectileAttack(vertex::Registry& registry, vertex::Entity owner);
+CombatEvents updateCombat(vertex::Registry& registry, const vertex::Tilemap& map,
+                          float deltaTime);

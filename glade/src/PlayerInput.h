@@ -8,6 +8,7 @@ class Window;
 struct PlayerActions {
     bool melee{false};
     bool ranged{false};
+    bool running{false};
 };
 
 PlayerActions playerInput(vertex::Registry& registry, vertex::Window& window,

@@ -112,6 +112,17 @@ int Tilemap::getTileSize() const {
 bool Tilemap::valid() const {
     return mValid;
 }
+
+std::size_t Tilemap::layerCount() const {
+    return mLayers.size();
+}
+
+int Tilemap::tileAt(std::size_t layerIndex, int x, int y) const {
+    if (layerIndex >= mLayers.size() || !inBounds(x, y)) {
+        return -1;
+    }
+    return mLayers[layerIndex].cells[index(x, y)];
+}
 void Tilemap::setTileset(Texture* texture) {
     mTileset = texture;
     mTilesPerRow = texture->getDimensions().width / mTileSize;
